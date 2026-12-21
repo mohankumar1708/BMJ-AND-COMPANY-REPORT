@@ -1,0 +1,2105 @@
+<!DOCTYPE html>
+<html lang="en" class="dark" data-font="xs">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>BMJ and Company — SiteLog Voice Ledger</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            void: '#0b1120',
+            carddark: '#111827',
+            surface: '#1e293b',
+            surfacehover: '#273549',
+            gridborder: '#334155',
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Inter Font -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+  <!-- SheetJS for Excel (.xlsx) Export -->
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
+
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* Compact Font Size Scaling */
+    html[data-font="xs"] { font-size: 13px; }
+    html[data-font="s"]  { font-size: 14.5px; }
+    html[data-font="m"]  { font-size: 16px; }
+
+    /* Pulsing Mic Ring */
+    @keyframes pulse-ring {
+      0% { transform: scale(0.92); opacity: 0.9; }
+      50% { transform: scale(1.28); opacity: 0.2; }
+      100% { transform: scale(0.92); opacity: 0.9; }
+    }
+    .listening-ring {
+      animation: pulse-ring 1.25s ease-in-out infinite;
+    }
+
+    /* Animated CSS Voice Waveform Bars */
+    @keyframes wave-bar {
+      0%, 100% { transform: scaleY(0.25); opacity: 0.5; }
+      50% { transform: scaleY(1); opacity: 1; }
+    }
+    .waveform-active .wbar {
+      animation: wave-bar 0.9s ease-in-out infinite;
+    }
+    .waveform-active .wbar:nth-child(2) { animation-delay: 0.12s; }
+    .waveform-active .wbar:nth-child(3) { animation-delay: 0.24s; }
+    .waveform-active .wbar:nth-child(4) { animation-delay: 0.36s; }
+    .waveform-active .wbar:nth-child(5) { animation-delay: 0.18s; }
+    .waveform-active .wbar:nth-child(6) { animation-delay: 0.08s; }
+
+    /* Brief Emerald Flash for Newly Filled Fields */
+    @keyframes field-flash {
+      0% { box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.75); border-color: #10b981; }
+      100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+    }
+    .field-filled-pulse {
+      animation: field-flash 1.4s ease-out;
+    }
+
+    /* Glassmorphic Voice HUD */
+    .voice-hud-glass {
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+    }
+
+    /* Thin Custom Scrollbars */
+    .thin-scroll::-webkit-scrollbar { height: 6px; width: 6px; }
+    .thin-scroll::-webkit-scrollbar-track { background: transparent; }
+    .thin-scroll::-webkit-scrollbar-thumb { background: #475569; border-radius: 999px; }
+
+    /* Sticky Sl.No Column */
+    .sticky-col {
+      position: sticky;
+      left: 0;
+      z-index: 15;
+    }
+    thead .sticky-col { z-index: 25; }
+    tfoot .sticky-col { z-index: 20; }
+
+    /* Print Styles */
+    @media print {
+      .no-print { display: none !important; }
+      body { background: #ffffff !important; color: #000000 !important; }
+      .print-full { max-height: none !important; overflow: visible !important; }
+      table, th, td { border: 1px solid #999 !important; color: #000 !important; }
+    }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-900 dark:bg-void dark:text-slate-100 min-h-screen transition-colors duration-200 pb-24 sm:pb-10">
+
+  <!-- TOP HEADER -->
+  <header class="no-print bg-white/95 dark:bg-carddark/95 backdrop-blur border-b border-slate-200 dark:border-gridborder sticky top-0 z-40 shadow-sm">
+    <div class="max-w-7xl mx-auto px-3 sm:px-4 py-2 flex flex-wrap items-center justify-between gap-2">
+      <!-- Brand -->
+      <div class="flex items-center gap-2">
+        <div class="bg-gradient-to-br from-emerald-500 to-cyan-600 text-white p-1.5 rounded-xl shadow">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 18.75a6 6 0 006-6v-1.5m-6 7.5a6 6 0 01-6-6v-1.5m6 7.5v3.75m-3.75 0h7.5M12 15.75a3 3 0 01-3-3V4.5a3 3 0 116 0v8.25a3 3 0 01-3 3z" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-sm sm:text-base font-extrabold tracking-tight text-slate-900 dark:text-white leading-tight">
+            BMJ and Company
+          </h1>
+          <p class="text-[10.5px] text-slate-500 dark:text-slate-400">
+            SiteLog Voice Ledger — Hands-free continuous voice-to-Excel
+          </p>
+        </div>
+      </div>
+
+      <!-- Exports + Font Size + Theme -->
+      <div class="flex flex-wrap items-center gap-1.5">
+        <button onclick="exportThreeSheets()"
+          class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold shadow-sm transition active:scale-95">
+          ⬇ .xlsx (3 Sheets)
+        </button>
+        <button onclick="exportActiveExcel()"
+          class="px-2.5 py-1.5 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white text-[11px] font-bold shadow-sm transition active:scale-95">
+          Active .xlsx
+        </button>
+        <button onclick="exportCSV()"
+          class="px-2 py-1.5 rounded-lg border border-slate-300 dark:border-gridborder bg-slate-50 dark:bg-surface hover:bg-slate-100 dark:hover:bg-surfacehover text-slate-700 dark:text-slate-200 text-[11px] font-semibold transition">
+          .csv
+        </button>
+
+        <!-- Font Size Switcher -->
+        <div class="inline-flex rounded-lg border border-slate-300 dark:border-gridborder bg-slate-50 dark:bg-surface p-0.5">
+          <button type="button" onclick="setFontSize('xs')" data-fs="xs" class="fs-btn px-1.5 py-0.5 rounded text-[10px] font-bold transition">XS</button>
+          <button type="button" onclick="setFontSize('s')" data-fs="s" class="fs-btn px-1.5 py-0.5 rounded text-[10px] font-bold transition">S</button>
+          <button type="button" onclick="setFontSize('m')" data-fs="m" class="fs-btn px-1.5 py-0.5 rounded text-[10px] font-bold transition">M</button>
+        </div>
+
+        <!-- Theme Toggle -->
+        <button onclick="toggleTheme()" title="Toggle Light / Dark Theme"
+          class="p-1.5 rounded-lg border border-slate-300 dark:border-gridborder bg-slate-50 dark:bg-surface hover:bg-slate-100 dark:hover:bg-surfacehover text-slate-600 dark:text-amber-300 transition">
+          <svg class="w-4 h-4 hidden dark:block" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v2.25m6.364.386l-1.591 1.591M21 12h-2.25m-.386 6.364l-1.591-1.591M12 18.75V21m-4.773-4.227l-1.591 1.591M5.25 12H3m4.227-4.773L5.636 5.636M15.75 12a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0z" />
+          </svg>
+          <svg class="w-4 h-4 block dark:hidden" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21.752 15.002A9.718 9.718 0 0118 15.75c-5.385 0-9.75-4.365-9.75-9.75 0-1.33.266-2.597.748-3.752A9.753 9.753 0 003 11.25C3 16.635 7.365 21 12.75 21a9.753 9.753 0 009.002-5.998z" />
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-3 sm:px-4 pt-3 space-y-3">
+
+    <!-- Browser Speech Warning -->
+    <div id="speech-warning" class="hidden no-print bg-amber-500/10 border border-amber-500/30 text-amber-700 dark:text-amber-300 rounded-xl px-3 py-2 text-xs">
+      Web Speech API is not available in this browser. Use <strong>Chrome</strong> or <strong>Edge</strong> for voice dictation. You can still type or paste text into the box below and click <strong>Fill Form</strong>.
+    </div>
+
+    <!-- 4-TAB NAVIGATION -->
+    <nav class="no-print flex items-center gap-1.5 bg-white dark:bg-carddark p-1 rounded-xl border border-slate-200 dark:border-gridborder shadow-sm overflow-x-auto thin-scroll">
+      <button onclick="switchTab('materials')" data-tab="materials" class="tab-btn px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 whitespace-nowrap">
+        🧱 Materials <span id="badge-materials" class="px-1.5 py-0.5 rounded-full text-[10px] bg-black/15 dark:bg-white/15">0</span>
+      </button>
+      <button onclick="switchTab('petty')" data-tab="petty" class="tab-btn px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 whitespace-nowrap">
+        💵 Petty Cash <span id="badge-petty" class="px-1.5 py-0.5 rounded-full text-[10px] bg-black/15 dark:bg-white/15">0</span>
+      </button>
+      <button onclick="switchTab('summary')" data-tab="summary" class="tab-btn px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 whitespace-nowrap">
+        📊 Site Summary
+      </button>
+      <button onclick="switchTab('settings')" data-tab="settings" class="tab-btn px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 whitespace-nowrap">
+        ⚙ Settings & Backup
+      </button>
+    </nav>
+
+    <!-- ===================================================================== -->
+    <!-- LEDGER VIEW (Materials & Petty Cash)                                  -->
+    <!-- ===================================================================== -->
+    <div id="view-ledger" class="space-y-3">
+
+      <!-- GLASSMORPHIC CONTINUOUS VOICE HUD -->
+      <section class="no-print voice-hud-glass bg-white/90 dark:bg-surface/85 rounded-xl border border-slate-200 dark:border-gridborder p-3 shadow-md space-y-2.5">
+        <!-- Row 1: Mic Controls + Language + Silence Mode + Waveform + Timer -->
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center gap-2">
+            <div class="relative">
+              <span id="voice-pulse" class="hidden absolute inset-0 rounded-xl bg-rose-500 listening-ring"></span>
+              <button type="button" id="main-mic-btn" onclick="startMainVoice()"
+                class="relative z-10 flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow transition active:scale-95">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M12 18.75a6 6 0 006-6v-1.5m-6 7.5a6 6 0 01-6-6v-1.5m6 7.5v3.75m-3.75 0h7.5M12 15.75a3 3 0 01-3-3V4.5a3 3 0 116 0v8.25a3 3 0 01-3 3z" />
+                </svg>
+                <span id="main-mic-text">Start Voice</span>
+              </button>
+            </div>
+
+            <button type="button" id="stop-mic-btn" onclick="stopVoice(true)"
+              class="hidden flex items-center gap-1 px-3 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold shadow transition active:scale-95">
+              ■ Stop
+            </button>
+
+            <select id="voice-lang" title="Voice Language"
+              class="px-2 py-2 text-xs font-semibold rounded-xl border border-slate-300 dark:border-gridborder bg-slate-50 dark:bg-carddark text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-cyan-500">
+              <option value="en-IN" selected>English (IN)</option>
+              <option value="en-US">English (US)</option>
+              <option value="kn-IN">Kannada (IN)</option>
+              <option value="hi-IN">Hindi (IN)</option>
+            </select>
+
+            <select id="silence-mode" title="Auto-stop silence mode"
+              class="px-2 py-2 text-xs font-semibold rounded-xl border border-slate-300 dark:border-gridborder bg-slate-50 dark:bg-carddark text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-cyan-500">
+              <option value="0" selected>Keep Listening (Manual Stop)</option>
+              <option value="10">10s pause auto-stop</option>
+              <option value="20">20s pause auto-stop</option>
+              <option value="30">30s pause auto-stop</option>
+            </select>
+          </div>
+
+          <!-- Animated Waveform + Elapsed Timer -->
+          <div class="flex items-center gap-2.5 bg-slate-100 dark:bg-carddark border border-slate-200 dark:border-gridborder px-2.5 py-1.5 rounded-xl">
+            <div id="waveform" class="flex items-center gap-0.5 h-4">
+              <span class="wbar w-1 h-full bg-emerald-500 rounded-full"></span>
+              <span class="wbar w-1 h-full bg-cyan-400 rounded-full"></span>
+              <span class="wbar w-1 h-full bg-emerald-400 rounded-full"></span>
+              <span class="wbar w-1 h-full bg-cyan-500 rounded-full"></span>
+              <span class="wbar w-1 h-full bg-emerald-500 rounded-full"></span>
+              <span class="wbar w-1 h-full bg-cyan-400 rounded-full"></span>
+            </div>
+            <span id="voice-timer" class="text-xs font-mono font-bold text-slate-700 dark:text-emerald-400 tabular-nums">00:00</span>
+            <span id="voice-status" class="text-[10.5px] font-medium text-slate-500 dark:text-slate-400 hidden sm:inline">Ready</span>
+          </div>
+        </div>
+
+        <!-- Row 2: Editable Transcript Textarea + Fill Form & Clear Buttons -->
+        <div class="flex flex-col sm:flex-row gap-2">
+          <textarea id="live-transcript" rows="2" oninput="previewDetectedChips()"
+            placeholder="Speak continuously or type/paste here, e.g. 'Yesterday at Radial site 50 bags cement at 380 bill no 12 supplier Balaji'"
+            class="flex-1 px-3 py-2 text-xs rounded-xl border border-slate-300 dark:border-gridborder bg-slate-50 dark:bg-carddark text-slate-900 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-500 resize-y min-h-[44px]"></textarea>
+
+          <div class="flex sm:flex-col gap-1.5 shrink-0">
+            <button type="button" onclick="handleFillFormClick()"
+              class="flex-1 px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-cyan-600 hover:from-emerald-500 hover:to-cyan-500 text-white text-xs font-bold shadow transition active:scale-95 whitespace-nowrap">
+              ⚡ Fill Form
+            </button>
+            <button type="button" onclick="clearTranscript()"
+              class="px-3 py-1.5 rounded-xl border border-slate-300 dark:border-gridborder bg-slate-100 dark:bg-carddark hover:bg-slate-200 dark:hover:bg-surfacehover text-slate-600 dark:text-slate-300 text-xs font-semibold transition">
+              Clear
+            </button>
+          </div>
+        </div>
+
+        <!-- Row 3: Live Detected Chips -->
+        <div id="detected-chips-wrap" class="hidden flex-wrap items-center gap-1.5 pt-0.5">
+          <span class="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Detected:</span>
+          <div id="detected-chips" class="flex flex-wrap gap-1.5"></div>
+        </div>
+
+        <!-- Row 4: Recent Voice Commands Strip -->
+        <div id="recent-cmds-wrap" class="hidden flex-wrap items-center gap-1.5 pt-1 border-t border-slate-200/70 dark:border-gridborder/70">
+          <span class="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Recent:</span>
+          <div id="recent-cmds" class="flex flex-wrap gap-1.5"></div>
+        </div>
+      </section>
+
+      <!-- ENTRY FORM CARD -->
+      <section class="no-print bg-white dark:bg-carddark rounded-xl border border-slate-200 dark:border-gridborder p-3.5 shadow-sm space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-200 dark:border-gridborder">
+          <div class="flex items-center gap-2">
+            <h2 id="form-heading" class="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">Add Material Entry</h2>
+            <div class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10.5px] font-bold bg-slate-100 dark:bg-surface border border-slate-200 dark:border-gridborder text-emerald-700 dark:text-emerald-400">
+              <span>Sl.No:</span>
+              <span id="form-slno-badge">1</span>
+              <input id="form-slno-manual" type="number" min="1"
+                class="hidden w-12 px-1 py-0 text-[10.5px] font-bold rounded border border-emerald-500/50 bg-white dark:bg-void text-emerald-700 dark:text-emerald-300 focus:outline-none" />
+            </div>
+          </div>
+          <span id="editing-indicator" class="hidden text-[10.5px] font-bold px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-700 dark:text-amber-300">
+            Editing Row
+          </span>
+        </div>
+
+        <!-- Quick-Tap Site Chips -->
+        <div class="flex flex-wrap items-center gap-1.5">
+          <span class="text-[10.5px] font-semibold text-slate-500 dark:text-slate-400 mr-0.5">Quick Site:</span>
+          <div id="quick-site-chips" class="flex flex-wrap gap-1.5"></div>
+        </div>
+
+        <form id="entry-form" onsubmit="saveEntry(event)" class="space-y-3">
+          <div id="form-fields-grid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5"></div>
+
+          <div class="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-slate-200 dark:border-gridborder">
+            <button type="button" id="cancel-edit-btn" onclick="resetForm()"
+              class="hidden px-3 py-1.5 rounded-lg border border-amber-500/40 bg-amber-500/10 hover:bg-amber-500/20 text-amber-700 dark:text-amber-300 text-xs font-bold transition">
+              Cancel Edit
+            </button>
+            <button type="button" onclick="resetForm()"
+              class="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-gridborder hover:bg-slate-100 dark:hover:bg-surfacehover text-slate-600 dark:text-slate-300 text-xs font-semibold transition">
+              Clear Form
+            </button>
+            <button type="submit" id="save-btn"
+              class="px-5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow-sm transition active:scale-95">
+              Save Entry
+            </button>
+          </div>
+        </form>
+      </section>
+
+      <!-- EXCEL-FORMAT LIVE TABLE CARD -->
+      <section class="bg-white dark:bg-carddark rounded-xl border border-slate-200 dark:border-gridborder shadow-sm overflow-hidden">
+        <!-- Toolbar -->
+        <div class="no-print p-3 border-b border-slate-200 dark:border-gridborder flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <h2 id="table-heading" class="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">Material Entries Table</h2>
+            <span id="row-count-badge" class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 dark:bg-surface text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-gridborder">0 rows</span>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-1.5 sm:w-auto w-full">
+            <input id="filter-search" type="text" oninput="renderTable()" placeholder="Search..."
+              class="px-2.5 py-1.5 text-xs rounded-lg border border-slate-300 dark:border-gridborder bg-slate-50 dark:bg-surface focus:outline-none focus:ring-1 focus:ring-cyan-500" />
+            <select id="filter-site" onchange="renderTable()"
+              class="px-2.5 py-1.5 text-xs rounded-lg border border-slate-300 dark:border-gridborder bg-slate-50 dark:bg-surface focus:outline-none focus:ring-1 focus:ring-cyan-500">
+              <option value="">All Sites</option>
+            </select>
+            <input id="filter-date" type="date" onchange="renderTable()"
+              class="px-2.5 py-1.5 text-xs rounded-lg border border-slate-300 dark:border-gridborder bg-slate-50 dark:bg-surface focus:outline-none focus:ring-1 focus:ring-cyan-500" />
+          </div>
+        </div>
+
+        <!-- Scrollable Excel Grid -->
+        <div class="overflow-x-auto max-h-[58vh] thin-scroll print-full">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead id="ledger-thead" class="sticky top-0 z-20 bg-slate-100 dark:bg-surface text-slate-600 dark:text-slate-300 uppercase text-[10px] tracking-wider"></thead>
+            <tbody id="ledger-tbody" class="divide-y divide-slate-200 dark:divide-gridborder"></tbody>
+            <tfoot id="ledger-tfoot" class="sticky bottom-0 z-20 bg-slate-100 dark:bg-surface font-bold text-slate-900 dark:text-white border-t-2 border-slate-300 dark:border-slate-600"></tfoot>
+          </table>
+        </div>
+
+        <!-- Empty State -->
+        <div id="empty-state" class="hidden py-10 px-4 text-center">
+          <p class="text-xs font-semibold text-slate-600 dark:text-slate-300">No entries recorded yet</p>
+          <p class="text-[11px] text-slate-400 mt-0.5">Tap Start Voice or fill the form above to add your first entry.</p>
+        </div>
+      </section>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- SITE SUMMARY VIEW                                                     -->
+    <!-- ===================================================================== -->
+    <div id="view-summary" class="hidden space-y-3">
+      <div class="bg-white dark:bg-carddark rounded-xl border border-slate-200 dark:border-gridborder p-3 flex flex-wrap items-center justify-between gap-2 shadow-sm">
+        <div>
+          <h2 class="text-sm font-bold text-slate-900 dark:text-white">Site Spend Summary</h2>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400">Live overview of Material & Petty Cash spend + Budget alerts</p>
+        </div>
+        <div class="flex flex-wrap gap-1.5" id="summary-range-btns">
+          <button onclick="setSummaryRange('today')" data-range="today" class="range-btn px-3 py-1 rounded-lg text-xs font-bold border transition">Today</button>
+          <button onclick="setSummaryRange('week')" data-range="week" class="range-btn px-3 py-1 rounded-lg text-xs font-bold border transition">This Week</button>
+          <button onclick="setSummaryRange('month')" data-range="month" class="range-btn px-3 py-1 rounded-lg text-xs font-bold border transition">This Month</button>
+          <button onclick="setSummaryRange('all')" data-range="all" class="range-btn px-3 py-1 rounded-lg text-xs font-bold border transition">All Time</button>
+        </div>
+      </div>
+
+      <!-- KPI Cards -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+        <div class="bg-white dark:bg-carddark rounded-xl border border-slate-200 dark:border-gridborder p-3 shadow-sm">
+          <p class="text-[10.5px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Grand Total</p>
+          <p id="kpi-grand" class="text-lg sm:text-xl font-extrabold text-slate-900 dark:text-white mt-1 tabular-nums">₹ 0</p>
+        </div>
+        <div class="bg-white dark:bg-carddark rounded-xl border border-slate-200 dark:border-gridborder p-3 shadow-sm">
+          <p class="text-[10.5px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Materials Total</p>
+          <p id="kpi-material" class="text-lg sm:text-xl font-extrabold text-emerald-600 dark:text-emerald-400 mt-1 tabular-nums">₹ 0</p>
+        </div>
+        <div class="bg-white dark:bg-carddark rounded-xl border border-slate-200 dark:border-gridborder p-3 shadow-sm">
+          <p class="text-[10.5px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Petty Cash Total</p>
+          <p id="kpi-petty" class="text-lg sm:text-xl font-extrabold text-cyan-600 dark:text-cyan-400 mt-1 tabular-nums">₹ 0</p>
+        </div>
+        <div class="bg-white dark:bg-carddark rounded-xl border border-slate-200 dark:border-gridborder p-3 shadow-sm">
+          <p class="text-[10.5px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Total Entries</p>
+          <p id="kpi-count" class="text-lg sm:text-xl font-extrabold text-amber-600 dark:text-amber-400 mt-1 tabular-nums">0</p>
+        </div>
+      </div>
+
+      <!-- Charts -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
+        <div class="bg-white dark:bg-carddark rounded-xl border border-slate-200 dark:border-gridborder p-3.5 shadow-sm">
+          <h3 class="text-xs font-bold text-slate-900 dark:text-white mb-3">Spend by Site</h3>
+          <div id="chart-by-site" class="space-y-2.5 text-xs"></div>
+        </div>
+        <div class="bg-white dark:bg-carddark rounded-xl border border-slate-200 dark:border-gridborder p-3.5 shadow-sm">
+          <h3 class="text-xs font-bold text-slate-900 dark:text-white mb-3">Petty Cash by Category</h3>
+          <div id="chart-by-category" class="space-y-2.5 text-xs"></div>
+        </div>
+      </div>
+
+      <!-- Site Budget Alerts -->
+      <div class="bg-white dark:bg-carddark rounded-xl border border-slate-200 dark:border-gridborder p-3.5 shadow-sm space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="text-xs font-bold text-slate-900 dark:text-white">Per-Site Budget Alerts</h3>
+            <p class="text-[10.5px] text-slate-500 dark:text-slate-400">Set an optional spend limit (₹) per site to track budget usage</p>
+          </div>
+        </div>
+        <div id="budget-bars-list" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5"></div>
+      </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- SETTINGS & BACKUP VIEW                                                -->
+    <!-- ===================================================================== -->
+    <div id="view-settings" class="hidden space-y-3">
+      <!-- Column Manager (ALL UNLOCKED including Sl.No!) -->
+      <section class="bg-white dark:bg-carddark rounded-xl border border-slate-200 dark:border-gridborder p-3.5 shadow-sm space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">Manage Columns (All Unlocked)</h2>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400">Show/hide any column — including <strong>Sl.No</strong> — or add custom columns</p>
+          </div>
+          <div class="inline-flex rounded-lg border border-slate-300 dark:border-gridborder bg-slate-100 dark:bg-surface p-0.5">
+            <button onclick="setSettingsColTab('materials')" data-sct="materials" class="sct-btn px-2.5 py-1 rounded text-xs font-bold transition">Materials</button>
+            <button onclick="setSettingsColTab('petty')" data-sct="petty" class="sct-btn px-2.5 py-1 rounded text-xs font-bold transition">Petty Cash</button>
+          </div>
+        </div>
+
+        <div id="settings-cols-list" class="flex flex-wrap gap-1.5"></div>
+
+        <div class="flex gap-2 pt-2 border-t border-slate-200 dark:border-gridborder">
+          <input id="settings-new-col" type="text" placeholder="Custom column name (e.g., Vehicle No, Supervisor)"
+            class="flex-1 px-3 py-1.5 text-xs rounded-lg border border-slate-300 dark:border-gridborder bg-slate-50 dark:bg-surface focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          <button onclick="addCustomColumn()"
+            class="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition">
+            + Add Column
+          </button>
+        </div>
+      </section>
+
+      <!-- Sl.No Controls & Voucher Counter -->
+      <section class="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <!-- Sl.No Controls -->
+        <div class="bg-white dark:bg-carddark rounded-xl border border-slate-200 dark:border-gridborder p-3.5 shadow-sm space-y-3">
+          <div>
+            <h2 class="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">Sl.No Mode & Counter Controls</h2>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400">Switch between Auto-numbering or Manual Editable Sl.No</p>
+          </div>
+          <div class="space-y-2.5 text-xs">
+            <div class="flex items-center justify-between gap-2 bg-slate-50 dark:bg-surface p-2.5 rounded-lg border border-slate-200 dark:border-gridborder">
+              <span class="font-semibold">Sl.No Mode</span>
+              <div class="inline-flex rounded-lg border border-slate-300 dark:border-gridborder bg-white dark:bg-carddark p-0.5">
+                <button type="button" onclick="setSlNoMode('auto')" id="slmode-auto" class="px-2.5 py-1 rounded text-[11px] font-bold transition">Auto</button>
+                <button type="button" onclick="setSlNoMode('manual')" id="slmode-manual" class="px-2.5 py-1 rounded text-[11px] font-bold transition">Manual Editable</button>
+              </div>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <div class="space-y-1">
+                <label class="text-[10.5px] font-semibold text-slate-500 dark:text-slate-400">Next Materials Sl.No</label>
+                <input id="next-slno-materials" type="number" min="1" onchange="updateNextSlNo('materials', this.value)"
+                  class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-gridborder bg-slate-50 dark:bg-surface font-bold text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+              </div>
+              <div class="space-y-1">
+                <label class="text-[10.5px] font-semibold text-slate-500 dark:text-slate-400">Next Petty Cash Sl.No</label>
+                <input id="next-slno-petty" type="number" min="1" onchange="updateNextSlNo('petty', this.value)"
+                  class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-gridborder bg-slate-50 dark:bg-surface font-bold text-xs focus:outline-none focus:ring-2 focus:ring-cyan-500" />
+              </div>
+            </div>
+          </div>
+        </div>
+        <!-- Voucher Counter Control (Separate for Materials & Petty Cash) -->
+        <div class="bg-white dark:bg-carddark rounded-xl border border-slate-200 dark:border-gridborder p-3.5 shadow-sm space-y-3">
+          <div>
+            <h2 class="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">Auto Voucher Counters (Separate)</h2>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400">Independently manage next voucher sequences for Materials and Petty Cash</p>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <!-- Materials Voucher Counter -->
+            <div class="space-y-1.5 bg-slate-50 dark:bg-surface p-2.5 rounded-lg border border-slate-200 dark:border-gridborder">
+              <label class="text-[10.5px] font-semibold text-slate-600 dark:text-slate-300 block">Next Material Voucher No</label>
+              <div class="flex items-center gap-2">
+                <input id="settings-voucher-mat" type="number" min="1" onchange="updateVoucherCounter('materials', this.value)"
+                  class="w-20 px-2 py-1 rounded-lg border border-slate-300 dark:border-gridborder bg-white dark:bg-carddark font-bold text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+                <span class="px-2 py-1 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300 font-mono font-bold text-[11px]" id="settings-next-vch-mat">MAT-VCH-001</span>
+              </div>
+            </div>
+            <!-- Petty Cash Voucher Counter -->
+            <div class="space-y-1.5 bg-slate-50 dark:bg-surface p-2.5 rounded-lg border border-slate-200 dark:border-gridborder">
+              <label class="text-[10.5px] font-semibold text-slate-600 dark:text-slate-300 block">Next Petty Cash Voucher No</label>
+              <div class="flex items-center gap-2">
+                <input id="settings-voucher-petty" type="number" min="1" onchange="updateVoucherCounter('petty', this.value)"
+                  class="w-20 px-2 py-1 rounded-lg border border-slate-300 dark:border-gridborder bg-white dark:bg-carddark font-bold text-xs focus:outline-none focus:ring-2 focus:ring-cyan-500" />
+                <span class="px-2 py-1 rounded-lg bg-cyan-500/15 border border-cyan-500/30 text-cyan-700 dark:text-cyan-300 font-mono font-bold text-[11px]" id="settings-next-vch-petty">PC-VCH-001</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Site Quick-List Editor -->
+      <section class="bg-white dark:bg-carddark rounded-xl border border-slate-200 dark:border-gridborder p-3.5 shadow-sm space-y-3">
+        <div>
+          <h2 class="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">Site Quick-List Chips</h2>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400">One-tap site chips on entry forms and priority matching for voice input</p>
+        </div>
+        <div id="settings-sites-list" class="flex flex-wrap gap-1.5"></div>
+        <div class="flex gap-2 pt-2 border-t border-slate-200 dark:border-gridborder">
+          <input id="settings-new-site" type="text" placeholder="Add site name (e.g., Gokulam, Kuvempunagar)"
+            class="flex-1 px-3 py-1.5 text-xs rounded-lg border border-slate-300 dark:border-gridborder bg-slate-50 dark:bg-surface focus:outline-none focus:ring-2 focus:ring-cyan-500" />
+          <button onclick="addQuickSite()"
+            class="px-3.5 py-1.5 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold transition">
+            + Add Site
+          </button>
+        </div>
+      </section>
+
+      <!-- Google Sheets Live Cloud Sync -->
+      <section class="bg-white dark:bg-carddark rounded-xl border border-emerald-500/30 p-3.5 shadow-sm space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-xs sm:text-sm font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
+              ☁️ Google Sheets Live Sync
+              <span id="gs-status-badge" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200 dark:bg-surface text-slate-500 dark:text-slate-400">Not Connected</span>
+            </h2>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400">Paste your Apps Script Web App URL to auto-save every new entry directly to Google Sheets</p>
+          </div>
+          <label class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-300 cursor-pointer">
+            <input type="checkbox" id="gs-auto-sync" onchange="toggleGoogleSheetAutoSync(this.checked)" class="accent-emerald-600" />
+            Auto-sync on Save
+          </label>
+        </div>
+        <div class="flex flex-col sm:flex-row gap-2">
+          <input id="gs-webapp-url" type="url" placeholder="https://script.google.com/macros/s/.../exec"
+            class="flex-1 px-3 py-1.5 text-xs rounded-lg border border-slate-300 dark:border-gridborder bg-slate-50 dark:bg-surface font-mono focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          <div class="flex gap-1.5">
+            <button type="button" onclick="saveGoogleSheetUrl()"
+              class="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition whitespace-nowrap">
+              Save URL
+            </button>
+            <button type="button" onclick="testGoogleSheetSync()"
+              class="px-3 py-1.5 rounded-lg border border-cyan-500/40 bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-700 dark:text-cyan-300 text-xs font-bold transition whitespace-nowrap">
+              Test Sync
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Backup / Restore / Print / Clear -->
+      <section class="bg-white dark:bg-carddark rounded-xl border border-slate-200 dark:border-gridborder p-3.5 shadow-sm space-y-3">
+        <h2 class="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">Backup, Restore & Print</h2>
+        <div class="flex flex-wrap gap-2">
+          <button onclick="exportJSONBackup()"
+            class="px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition">
+            ⬇ Export JSON Backup
+          </button>
+          <label class="px-3.5 py-2 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold cursor-pointer transition">
+            ⬆ Import JSON Restore
+            <input type="file" accept=".json,application/json" onchange="importJSONBackup(event)" class="hidden" />
+          </label>
+          <button onclick="window.print()"
+            class="px-3.5 py-2 rounded-lg border border-slate-300 dark:border-gridborder bg-slate-50 dark:bg-surface hover:bg-slate-100 dark:hover:bg-surfacehover text-slate-700 dark:text-slate-200 text-xs font-bold transition">
+            🖨 Print / Save PDF
+          </button>
+          <button onclick="openClearModal()"
+            class="px-3.5 py-2 rounded-lg bg-rose-600/15 hover:bg-rose-600/25 border border-rose-500/40 text-rose-600 dark:text-rose-400 text-xs font-bold transition">
+            🗑 Clear All Data
+          </button>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- Floating Mobile Voice Mic FAB -->
+  <button onclick="toggleMainVoiceFab()" id="mobile-fab" title="Start / Stop Voice"
+    class="no-print sm:hidden fixed bottom-5 right-4 z-40 w-12 h-12 rounded-full bg-emerald-600 hover:bg-emerald-500 text-white shadow-2xl flex items-center justify-center active:scale-95 transition">
+    <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.3">
+      <path stroke-linecap="round" stroke-linejoin="round" d="M12 18.75a6 6 0 006-6v-1.5m-6 7.5a6 6 0 01-6-6v-1.5m6 7.5v3.75m-3.75 0h7.5M12 15.75a3 3 0 01-3-3V4.5a3 3 0 116 0v8.25a3 3 0 01-3 3z" />
+    </svg>
+  </button>
+
+  <!-- Toast Notification with Optional Undo -->
+  <div id="toast" class="hidden no-print fixed bottom-5 left-1/2 -translate-x-1/2 sm:left-auto sm:translate-x-0 sm:right-5 z-50 bg-slate-900 text-white border border-slate-700 px-3.5 py-2 rounded-xl shadow-2xl text-xs font-medium flex items-center gap-2.5 max-w-[92vw]">
+    <span id="toast-dot" class="w-2 h-2 rounded-full bg-emerald-400 shrink-0"></span>
+    <span id="toast-text" class="truncate"></span>
+    <button id="toast-undo-btn" onclick="undoDelete()" class="hidden px-2 py-0.5 rounded bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-[10.5px] shrink-0">Undo</button>
+  </div>
+
+  <!-- In-Page Clear Data Modal -->
+  <div id="clear-modal" class="hidden no-print fixed inset-0 z-50 bg-black/65 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-carddark border border-slate-200 dark:border-gridborder rounded-2xl max-w-sm w-full p-5 shadow-2xl space-y-3">
+      <h3 class="text-sm font-bold text-slate-900 dark:text-white">Clear All Data?</h3>
+      <p class="text-xs text-slate-600 dark:text-slate-300">
+        This will delete all Material & Petty Cash entries and reset the Voucher & Sl.No counters. Consider exporting a JSON Backup first.
+      </p>
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="closeClearModal()" class="px-3.5 py-1.5 rounded-lg border border-slate-300 dark:border-gridborder text-xs font-semibold">Cancel</button>
+        <button onclick="confirmClearAllData()" class="px-3.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold">Yes, Clear All</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. STATE, CONSTANTS & SCHEMA
+    // =========================================================================
+    const STORAGE_KEY = 'sitelog_voice_ledger_v2';
+    const DEFAULT_SITES = ['Radial', 'Vikrant', 'Gokulam', 'Kuvempunagar'];
+    const UNIT_OPTIONS = ['Bags', 'Tons', 'Kgs', 'Brass', 'Loads', 'Nos', 'Litres', 'Cft', 'Sqft', 'Bundles', 'Pcs'];
+    const UNIT_CHIPS = ['Bags', 'Tons', 'Loads', 'Nos', 'Brass'];
+    const DEFAULT_COLUMNS = {
+      materials: [
+        { key: 'slno', label: 'Sl.No', type: 'number', visible: true },
+        { key: 'date', label: 'Date', type: 'date', visible: true, required: true },
+        { key: 'siteName', label: 'Site Name', type: 'text', visible: true, required: true },
+        { key: 'docType', label: 'Doc Type', type: 'docType', visible: true },
+        { key: 'voucherNo', label: 'Voucher / Bill No', type: 'voucher', visible: true },
+        { key: 'material', label: 'Material', type: 'text', visible: true, required: true },
+        { key: 'qty', label: 'Qty', type: 'number', visible: true, required: true },
+        { key: 'unit', label: 'Unit', type: 'select', options: UNIT_OPTIONS, visible: true },
+        { key: 'rate', label: 'Rate', type: 'number', visible: true, required: true },
+        { key: 'amount', label: 'Amount', type: 'calc', visible: true },
+        { key: 'supplier', label: 'Supplier', type: 'text', visible: true },
+        { key: 'remarks', label: 'Remarks', type: 'text', visible: false }
+      ],
+      petty: [
+        { key: 'slno', label: 'Sl.No', type: 'number', visible: true },
+        { key: 'date', label: 'Date', type: 'date', visible: true, required: true },
+        { key: 'siteName', label: 'Site Name', type: 'text', visible: true, required: true },
+        { key: 'docType', label: 'Doc Type', type: 'docType', visible: true },
+        { key: 'voucherNo', label: 'Voucher / Bill No', type: 'voucher', visible: true },
+        { key: 'paidTo', label: 'Paid To', type: 'text', visible: true, required: true },
+        { key: 'category', label: 'Category', type: 'datalist', options: ['Diesel / Fuel', 'Tea & Snacks', 'Labour Advance', 'Transport', 'Hardware', 'Electrical', 'Water'], visible: true },
+        { key: 'amount', label: 'Amount', type: 'number', visible: true, required: true },
+        { key: 'paymentMode', label: 'Mode', type: 'select', options: ['Cash', 'UPI', 'Bank', 'Card'], visible: true },
+        { key: 'remarks', label: 'Remarks', type: 'text', visible: true }
+      ]
+    };
+
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition || null;
+    let recognition = null;
+    let isUserRecording = false;
+    let isSingleFieldMode = false;
+    let targetFieldKey = null;
+    let accumulatedFinal = '';
+    let restartTimeout = null;
+    let silenceTimer = null;
+    let voiceTimerInterval = null;
+    let voiceSeconds = 0;
+
+    let activeTab = 'materials';
+    let settingsColTab = 'materials';
+    let summaryRange = 'all';
+    let editingId = null;
+    let amountManualOverride = false;
+    let lastDeleted = null;
+    let toastTimer = null;
+
+    function getTodayISO() {
+      const now = new Date();
+      return new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().split('T')[0];
+    }
+
+    function getYesterdayISO() {
+      const now = new Date();
+      now.setDate(now.getDate() - 1);
+      return new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().split('T')[0];
+    }
+
+    function getNextVoucherNo(mode = activeTab) {
+      const tab = (mode === 'petty') ? 'petty' : 'materials';
+      const prefix = tab === 'petty' ? 'PC-VCH-' : 'MAT-VCH-';
+      const num = (state.voucherCounters && state.voucherCounters[tab]) ? state.voucherCounters[tab] : 1;
+      return `${prefix}${String(num).padStart(3, '0')}`;
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const p = JSON.parse(raw);
+          const legacyCounter = p.voucherCounter || 1;
+          return {
+            theme: p.theme || 'dark',
+            fontSize: p.fontSize || 'xs',
+            voucherCounters: p.voucherCounters || { materials: legacyCounter, petty: 1 },
+            slNoMode: p.slNoMode || 'auto',
+            nextSlNo: p.nextSlNo || { materials: 1, petty: 1 },
+            googleSheetUrl: p.googleSheetUrl || '',
+            googleSheetAutoSync: p.googleSheetAutoSync !== false,
+            sites: Array.isArray(p.sites) && p.sites.length ? p.sites : [...DEFAULT_SITES],
+            budgets: p.budgets || {},
+            recentCommands: Array.isArray(p.recentCommands) ? p.recentCommands.slice(0, 3) : [],
+            columns: p.columns || JSON.parse(JSON.stringify(DEFAULT_COLUMNS)),
+            entries: p.entries || { materials: [], petty: [] }
+          };
+        }
+      } catch (e) {
+        console.warn('loadState fallback:', e);
+      }
+      return {
+        theme: 'dark',
+        fontSize: 'xs',
+        voucherCounters: { materials: 1, petty: 1 },
+        slNoMode: 'auto',
+        nextSlNo: { materials: 1, petty: 1 },
+        googleSheetUrl: '',
+        googleSheetAutoSync: true,
+        sites: [...DEFAULT_SITES],
+        budgets: {},
+        recentCommands: [],
+        columns: JSON.parse(JSON.stringify(DEFAULT_COLUMNS)),
+        entries: { materials: [], petty: [] }
+      };
+    }
+
+    let state = loadState();
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        console.warn('saveState error:', e);
+      }
+      document.getElementById('badge-materials').textContent = state.entries.materials.length;
+      document.getElementById('badge-petty').textContent = state.entries.petty.length;
+      const vMatPrev = document.getElementById('settings-next-vch-mat');
+      if (vMatPrev) vMatPrev.textContent = getNextVoucherNo('materials');
+      const vMatNum = document.getElementById('settings-voucher-mat');
+      if (vMatNum) vMatNum.value = state.voucherCounters?.materials || 1;
+      const vPettyPrev = document.getElementById('settings-next-vch-petty');
+      if (vPettyPrev) vPettyPrev.textContent = getNextVoucherNo('petty');
+      const vPettyNum = document.getElementById('settings-voucher-petty');
+      if (vPettyNum) vPettyNum.value = state.voucherCounters?.petty || 1;
+    }
+
+    // =========================================================================
+    // 2. THEME, FONT SIZE & NAVIGATION
+    // =========================================================================
+    function applyTheme() {
+      document.documentElement.classList.toggle('dark', state.theme === 'dark');
+    }
+
+    function toggleTheme() {
+      state.theme = state.theme === 'dark' ? 'light' : 'dark';
+      applyTheme();
+      saveState();
+    }
+
+    function setFontSize(size) {
+      state.fontSize = size;
+      document.documentElement.setAttribute('data-font', size);
+      document.querySelectorAll('.fs-btn').forEach(btn => {
+        const active = btn.getAttribute('data-fs') === size;
+        btn.className = `fs-btn px-1.5 py-0.5 rounded text-[10px] font-bold transition ${
+          active ? 'bg-emerald-600 text-white' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+        }`;
+      });
+      saveState();
+    }
+
+    function switchTab(tab) {
+      if (isUserRecording && (tab === 'summary' || tab === 'settings')) stopVoice(true);
+      activeTab = tab;
+      editingId = null;
+
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        const active = btn.getAttribute('data-tab') === tab;
+        btn.className = `tab-btn px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 whitespace-nowrap ${
+          active ? 'bg-emerald-600 text-white shadow-sm' : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-surfacehover'
+        }`;
+      });
+
+      document.getElementById('view-ledger').classList.toggle('hidden', !(tab === 'materials' || tab === 'petty'));
+      document.getElementById('view-summary').classList.toggle('hidden', tab !== 'summary');
+      document.getElementById('view-settings').classList.toggle('hidden', tab !== 'settings');
+
+      if (tab === 'materials' || tab === 'petty') {
+        const isMat = tab === 'materials';
+        document.getElementById('form-heading').textContent = isMat ? 'Add Material Entry' : 'Add Petty Cash Entry';
+        document.getElementById('table-heading').textContent = isMat ? 'Material Entries Table' : 'Petty Cash Entries Table';
+        document.getElementById('live-transcript').placeholder = isMat
+          ? "Speak or type e.g. 'Yesterday at Radial site 50 bags cement at 380 bill no 12 supplier Balaji'"
+          : "Speak or type e.g. 'Paid 500 to Ramesh for diesel at Vikrant via UPI no bill'";
+        document.getElementById('filter-search').value = '';
+        document.getElementById('filter-site').value = '';
+        document.getElementById('filter-date').value = '';
+        renderQuickSiteChips();
+        renderRecentCommands();
+        resetForm();
+        renderSiteFilter();
+        renderTable();
+      } else if (tab === 'summary') {
+        setSummaryRange(summaryRange);
+      } else if (tab === 'settings') {
+        renderSettingsColumns();
+        renderSlNoSettingsUI();
+        renderSettingsSites();
+        renderGoogleSheetSettingsUI();
+        document.getElementById('settings-voucher-mat').value = state.voucherCounters?.materials || 1;
+        document.getElementById('settings-next-vch-mat').textContent = getNextVoucherNo('materials');
+        document.getElementById('settings-voucher-petty').value = state.voucherCounters?.petty || 1;
+        document.getElementById('settings-next-vch-petty').textContent = getNextVoucherNo('petty');
+      }
+    }
+
+    // =========================================================================
+    // 3. CONTINUOUS VOICE ENGINE (Auto-Restart + Timer + Silence Mode)
+    // =========================================================================
+    function createRecognition() {
+      if (!SpeechRecognition) return null;
+      const rec = new SpeechRecognition();
+      rec.continuous = true;
+      rec.interimResults = true;
+      rec.lang = document.getElementById('voice-lang').value || 'en-IN';
+
+      rec.onstart = () => {
+        updateVoiceUI(true);
+        resetSilenceTimer();
+      };
+
+      rec.onresult = (event) => {
+        resetSilenceTimer();
+        let interim = '';
+        let newFinal = '';
+
+        for (let i = event.resultIndex; i < event.results.length; i++) {
+          const piece = event.results[i][0].transcript;
+          if (event.results[i].isFinal) newFinal += piece + ' ';
+          else interim += piece;
+        }
+
+        if (isSingleFieldMode && targetFieldKey) {
+          const val = (newFinal || interim).trim();
+          const el = document.getElementById(`field-${targetFieldKey}`);
+          if (el && val) {
+            el.value = val;
+            pulseField(targetFieldKey);
+            if (activeTab === 'materials' && (targetFieldKey === 'qty' || targetFieldKey === 'rate')) calcMaterialAmount();
+          }
+          if (newFinal.trim()) {
+            showToast(`Filled ${targetFieldKey}: "${newFinal.trim()}"`);
+            stopVoice(true);
+          }
+          return;
+        }
+
+        if (newFinal) {
+          accumulatedFinal = (accumulatedFinal + ' ' + newFinal).replace(/\s+/g, ' ').trim();
+        }
+        const combined = (accumulatedFinal + ' ' + interim).replace(/\s+/g, ' ').trim();
+        document.getElementById('live-transcript').value = combined;
+        previewDetectedChips();
+      };
+
+      rec.onerror = (event) => {
+        // Ignore harmless 'no-speech' or 'aborted' during continuous listening
+        if (event.error === 'no-speech' || event.error === 'aborted') {
+          return;
+        }
+        if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
+          showToast('Microphone permission denied', true);
+          stopVoice(true);
+          return;
+        }
+        document.getElementById('voice-status').textContent = `Retry (${event.error})...`;
+      };
+
+      rec.onend = () => {
+        // CRITICAL: Never cut off user while isUserRecording is still true!
+        if (isUserRecording) {
+          clearTimeout(restartTimeout);
+          restartTimeout = setTimeout(() => {
+            if (!isUserRecording) return;
+            try {
+              recognition = createRecognition();
+              if (recognition) recognition.start();
+            } catch (err) {
+              console.warn('Auto-restart voice catch:', err);
+            }
+          }, 150);
+        } else {
+          updateVoiceUI(false);
+        }
+      };
+
+      return rec;
+    }
+
+    function startMainVoice() {
+      if (!SpeechRecognition) {
+        document.getElementById('speech-warning').classList.remove('hidden');
+        return showToast('Voice not supported — type & click Fill Form', true);
+      }
+      if (isUserRecording && !isSingleFieldMode) return;
+      if (isUserRecording) stopVoice(false);
+
+      isSingleFieldMode = false;
+      targetFieldKey = null;
+      accumulatedFinal = document.getElementById('live-transcript').value.trim();
+      isUserRecording = true;
+
+      startVoiceTimer();
+      try {
+        recognition = createRecognition();
+        recognition.start();
+        showToast('Listening continuously... tap Stop when done');
+      } catch (e) {
+        console.warn('startMainVoice error:', e);
+        showToast('Could not start microphone', true);
+        stopVoice(false);
+      }
+    }
+
+    function toggleMainVoiceFab() {
+      if (activeTab === 'summary' || activeTab === 'settings') switchTab('materials');
+      if (isUserRecording) stopVoice(true);
+      else startMainVoice();
+    }
+
+    function startSingleFieldVoice(key, label) {
+      if (!SpeechRecognition) return showToast('Voice not supported in this browser', true);
+      stopVoice(false);
+
+      isSingleFieldMode = true;
+      targetFieldKey = key;
+      isUserRecording = true;
+      startVoiceTimer();
+
+      try {
+        recognition = createRecognition();
+        recognition.lang = document.getElementById('voice-lang').value || 'en-IN';
+        recognition.start();
+        showToast(`Speak ${label}...`);
+      } catch (e) {
+        stopVoice(false);
+      }
+    }
+
+    function stopVoice(notify = false) {
+      isUserRecording = false;
+      isSingleFieldMode = false;
+      targetFieldKey = null;
+      clearTimeout(restartTimeout);
+      clearTimeout(silenceTimer);
+      stopVoiceTimer();
+
+      try { if (recognition) recognition.stop(); } catch (e) {}
+      updateVoiceUI(false);
+
+      if (notify) {
+        const text = document.getElementById('live-transcript').value.trim();
+        if (text) previewDetectedChips();
+        showToast('Voice stopped — review or click Fill Form');
+      }
+    }
+
+    function startVoiceTimer() {
+      clearInterval(voiceTimerInterval);
+      voiceSeconds = 0;
+      document.getElementById('voice-timer').textContent = '00:00';
+      voiceTimerInterval = setInterval(() => {
+        voiceSeconds++;
+        const m = String(Math.floor(voiceSeconds / 60)).padStart(2, '0');
+        const s = String(voiceSeconds % 60).padStart(2, '0');
+        document.getElementById('voice-timer').textContent = `${m}:${s}`;
+      }, 1000);
+    }
+
+    function stopVoiceTimer() {
+      clearInterval(voiceTimerInterval);
+    }
+
+    function resetSilenceTimer() {
+      clearTimeout(silenceTimer);
+      const sec = parseInt(document.getElementById('silence-mode').value, 10) || 0;
+      if (sec > 0 && isUserRecording && !isSingleFieldMode) {
+        silenceTimer = setTimeout(() => {
+          if (isUserRecording) {
+            stopVoice(true);
+            showToast(`Auto-stopped after ${sec}s pause`);
+          }
+        }, sec * 1000);
+      }
+    }
+
+    function updateVoiceUI(active) {
+      document.getElementById('voice-pulse').classList.toggle('hidden', !active);
+      document.getElementById('stop-mic-btn').classList.toggle('hidden', !active);
+      document.getElementById('waveform').classList.toggle('waveform-active', active);
+      document.getElementById('main-mic-text').textContent = active ? 'Listening...' : 'Start Voice';
+      document.getElementById('voice-status').textContent = active
+        ? (isSingleFieldMode ? `Field: ${targetFieldKey}` : 'Recording')
+        : 'Ready';
+      const fab = document.getElementById('mobile-fab');
+      if (fab) {
+        fab.classList.toggle('bg-rose-600', active);
+        fab.classList.toggle('bg-emerald-600', !active);
+      }
+    }
+
+    function clearTranscript() {
+      accumulatedFinal = '';
+      document.getElementById('live-transcript').value = '';
+      document.getElementById('detected-chips-wrap').classList.add('hidden');
+      document.getElementById('detected-chips').innerHTML = '';
+    }
+
+    // =========================================================================
+    // 4. ROBUST SMART PARSER + LIVE DETECTED CHIPS + "FILL FORM"
+    // =========================================================================
+    function parseVoiceToForm(rawText) {
+      const result = {};
+      if (!rawText || !rawText.trim()) return result;
+
+      const text = rawText.replace(/,/g, ' ').replace(/\s+/g, ' ').trim();
+      const lower = text.toLowerCase();
+
+      // 1. Date Detection
+      if (/\byesterday\b/i.test(text)) result.date = getYesterdayISO();
+      else if (/\btoday\b/i.test(text)) result.date = getTodayISO();
+      else {
+        const isoM = text.match(/\b(\d{4}-\d{2}-\d{2})\b/);
+        if (isoM) result.date = isoM[1];
+      }
+
+      // 2. Doc Type & Voucher/Bill No
+      const billNumM = text.match(/\b(?:bill|invoice|inv|receipt)\s*(?:no\.?|number|#)?\s*([a-zA-Z0-9/-]+)/i);
+      if (/\bno\s+bill\b|\bwithout\s+bill\b|\bvoucher\b/i.test(text)) {
+        result.docType = 'Voucher';
+      } else if (billNumM && billNumM[1]) {
+        result.docType = 'Bill';
+        result.voucherNo = billNumM[1].trim();
+      } else if (/\bbill\b/i.test(text)) {
+        result.docType = 'Bill';
+      }
+
+      // 3. Site Name (Exact quick-list match first, then phrase regex)
+      const matchedSite = state.sites.find(s => lower.includes(s.toLowerCase()));
+      if (matchedSite) {
+        result.siteName = matchedSite;
+      } else {
+        const siteM = text.match(/(?:at|site)\s+([a-zA-Z0-9]+(?:\s+[a-zA-Z0-9]+)?)(?=\s+(?:\d|cement|sand|steel|bricks?|blocks?|jelly|aggregate|paint|pipes?|wire|wood|tiles?|diesel|water|via|by|for|paid|category|bill|voucher|supplier|rate|at|$))/i);
+        if (siteM) result.siteName = cap(siteM[1].trim());
+      }
+
+      if (activeTab === 'materials') {
+        // Qty & Unit
+        const qtyM = text.match(/(\d+(?:\.\d+)?)\s*(bags?|tons?|tonnes?|kgs?|brass|loads?|nos|numbers?|liters?|litres?|ltr|cft|sqft|bundles?|pcs|pieces?)\b/i);
+        if (qtyM) {
+          result.qty = qtyM[1];
+          const u = qtyM[2].toLowerCase();
+          result.unit = UNIT_OPTIONS.find(o => o.toLowerCase().startsWith(u.slice(0, 3))) || 'Bags';
+        }
+
+        // Rate
+        const rateM = text.match(/(?:@|rate|price|each|at)\s*(?:rs\.?|rupees|inr|₹)?\s*(\d+(?:\.\d+)?)/i);
+        if (rateM) result.rate = rateM[1];
+
+        // Material Name
+        const matM = text.match(/\b(cement|m\s*sand|river\s*sand|sand|steel|tmt|iron|bricks?|blocks?|solid\s*blocks?|aggregate|jelly|gravel|paint|pipes?|pvc|wires?|wood|plywood|tiles?|diesel|petrol|water|concrete|rmc|granite|marble|binding\s*wire)\b/i);
+        if (matM) result.material = cap(matM[1].trim());
+
+        // Total Amount override if explicitly spoken
+        const amtM = text.match(/\b(?:total|amount)\s*(?:rs\.?|rupees|inr|₹)?\s*(\d+(?:\.\d+)?)/i);
+        if (amtM) result.amount = amtM[1];
+
+        // Supplier
+        const supM = text.match(/\b(?:supplier|vendor|from|shop)\s+([a-zA-Z0-9\s]+?)(?=\s+(?:at|site|bill|voucher|no bill|total|amount|rate|\d|$))/i);
+        if (supM) result.supplier = cap(supM[1].trim());
+      } else {
+        // Petty Cash Amount
+        const amtM = text.match(/(?:paid|spent|given|rs\.?|rupees|inr|₹)?\s*(\d+(?:\.\d+)?)/i);
+        if (amtM) result.amount = amtM[1];
+
+        // Paid To
+        const paidM = text.match(/(?:paid\s+to|given\s+to|to)\s+([a-zA-Z]+(?:\s+[a-zA-Z]+)?)(?=\s+(?:for|at|via|by|rs|category|bill|voucher|no bill|\d|$))/i);
+        if (paidM) result.paidTo = cap(paidM[1].trim());
+
+        // Category ONLY when explicitly spoken
+        const catM = text.match(/\b(?:category|for)\s+([a-zA-Z0-9\s/]+?)(?=\s+(?:at|site|via|by|to|bill|voucher|no bill|rs|\d|$))/i);
+        if (catM) result.category = cap(catM[1].trim());
+
+        // Payment Mode
+        if (/\bupi|gpay|phonepe|paytm\b/i.test(text)) result.paymentMode = 'UPI';
+        else if (/\bbank|neft|rtgs|transfer|cheque\b/i.test(text)) result.paymentMode = 'Bank';
+        else if (/\bcard|debit|credit\b/i.test(text)) result.paymentMode = 'Card';
+        else if (/\bcash\b/i.test(text)) result.paymentMode = 'Cash';
+      }
+
+      return result;
+    }
+
+    function previewDetectedChips() {
+      const text = document.getElementById('live-transcript').value.trim();
+      const wrap = document.getElementById('detected-chips-wrap');
+      const box = document.getElementById('detected-chips');
+
+      if (!text) {
+        wrap.classList.add('hidden');
+        box.innerHTML = '';
+        return;
+      }
+
+      const parsed = parseVoiceToForm(text);
+      const entries = Object.entries(parsed).filter(([, v]) => v !== undefined && v !== '');
+      if (!entries.length) {
+        wrap.classList.add('hidden');
+        box.innerHTML = '';
+        return;
+      }
+
+      const labels = {
+        date: 'Date', docType: 'Doc', voucherNo: 'Bill/Vch', siteName: 'Site',
+        material: 'Material', qty: 'Qty', unit: 'Unit', rate: 'Rate', amount: 'Amount',
+        supplier: 'Supplier', paidTo: 'Paid To', category: 'Category', paymentMode: 'Mode'
+      };
+
+      wrap.classList.remove('hidden');
+      wrap.classList.add('flex');
+      box.innerHTML = entries.map(([k, v]) => `
+        <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30">
+          ${escapeHtml(labels[k] || k)}: <strong>${escapeHtml(String(v))}</strong>
+        </span>
+      `).join('');
+    }
+
+    function handleFillFormClick(overrideText = null) {
+      const text = (overrideText !== null ? overrideText : document.getElementById('live-transcript').value).trim();
+      if (!text) return showToast('Please speak or type text before clicking Fill Form', true);
+
+      if (overrideText !== null) {
+        document.getElementById('live-transcript').value = text;
+        previewDetectedChips();
+      }
+
+      const parsed = parseVoiceToForm(text);
+      const filledLabels = [];
+      const friendly = {
+        date: 'Date', docType: 'Doc Type', voucherNo: 'Bill No', siteName: 'Site',
+        material: 'Material', qty: 'Qty', unit: 'Unit', rate: 'Rate', amount: 'Amount',
+        supplier: 'Supplier', paidTo: 'Paid To', category: 'Category', paymentMode: 'Mode'
+      };
+
+      if (parsed.docType) {
+        setDocType(parsed.docType, parsed.voucherNo || null);
+        filledLabels.push('Doc Type');
+        if (parsed.voucherNo) filledLabels.push('Bill No');
+      }
+
+      Object.entries(parsed).forEach(([k, v]) => {
+        if (k === 'docType' || k === 'voucherNo' || v === undefined || v === '') return;
+        const el = document.getElementById(`field-${k}`);
+        if (el) {
+          el.value = v;
+          pulseField(k);
+          filledLabels.push(friendly[k] || k);
+        }
+      });
+
+      if (activeTab === 'materials') {
+        if (parsed.amount) {
+          amountManualOverride = true;
+        } else {
+          amountManualOverride = false;
+          calcMaterialAmount();
+        }
+      }
+
+      saveRecentCommand(text);
+      renderRecentCommands();
+
+      if (filledLabels.length) {
+        showToast(`Filled ${filledLabels.length} fields: ${filledLabels.join(', ')}`);
+      } else {
+        showToast('Could not detect standard fields — edit manually', true);
+      }
+    }
+
+    function pulseField(key) {
+      const el = document.getElementById(`field-${key}`);
+      if (!el) return;
+      el.classList.remove('field-filled-pulse');
+      void el.offsetWidth; // trigger reflow
+      el.classList.add('field-filled-pulse');
+    }
+
+    function saveRecentCommand(text) {
+      state.recentCommands = [text, ...state.recentCommands.filter(c => c !== text)].slice(0, 3);
+      saveState();
+    }
+
+    function renderRecentCommands() {
+      const wrap = document.getElementById('recent-cmds-wrap');
+      const box = document.getElementById('recent-cmds');
+      if (!state.recentCommands || !state.recentCommands.length) {
+        wrap.classList.add('hidden');
+        return;
+      }
+      wrap.classList.remove('hidden');
+      wrap.classList.add('flex');
+      box.innerHTML = state.recentCommands.map((cmd, idx) => `
+        <button type="button" onclick="handleFillFormClick(state.recentCommands[${idx}])"
+          class="px-2 py-0.5 rounded-lg text-[10px] border border-cyan-500/30 bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-700 dark:text-cyan-300 truncate max-w-[200px] transition">
+          ↺ ${escapeHtml(cmd)}
+        </button>
+      `).join('');
+    }
+
+    // =========================================================================
+    // 5. ENTRY FORM (Prominent Date, Sl.No Auto/Manual, Voucher/Bill Toggle)
+    // =========================================================================
+    function renderQuickSiteChips() {
+      const box = document.getElementById('quick-site-chips');
+      box.innerHTML = state.sites.map(site => `
+        <button type="button" onclick="selectQuickSite('${escapeAttr(site)}')"
+          class="px-2 py-0.5 rounded-full text-[10.5px] font-semibold border border-cyan-500/30 bg-cyan-500/10 hover:bg-cyan-500/25 text-cyan-700 dark:text-cyan-300 transition">
+          ${escapeHtml(site)}
+        </button>
+      `).join('');
+    }
+
+    function selectQuickSite(site) {
+      const el = document.getElementById('field-siteName');
+      if (el) {
+        el.value = site;
+        pulseField('siteName');
+      }
+    }
+
+    function getCurrentAutoSlNo(mode) {
+      return Math.max(state.nextSlNo?.[mode] || 1, state.entries[mode].length + 1);
+    }
+
+    function renderFormFields(prefill = {}) {
+      const grid = document.getElementById('form-fields-grid');
+      const cols = state.columns[activeTab].filter(c => c.visible && c.key !== 'slno');
+      grid.innerHTML = '';
+      amountManualOverride = false;
+
+      // Update Sl.No display (Auto badge vs Manual editable input)
+      const isManualSl = state.slNoMode === 'manual';
+      const autoSlVal = editingId
+        ? (prefill.slno || (state.entries[activeTab].findIndex(x => x.id === editingId) + 1))
+        : getCurrentAutoSlNo(activeTab);
+
+      document.getElementById('form-slno-badge').classList.toggle('hidden', isManualSl);
+      document.getElementById('form-slno-badge').textContent = autoSlVal;
+      const manInput = document.getElementById('form-slno-manual');
+      manInput.classList.toggle('hidden', !isManualSl);
+      manInput.value = autoSlVal;
+
+      const currentDocType = prefill.docType || 'Voucher';
+
+      cols.forEach(col => {
+        const wrap = document.createElement('div');
+        wrap.className = 'space-y-1';
+
+        const label = document.createElement('label');
+        label.htmlFor = `field-${col.key}`;
+        label.className = 'block text-[11px] font-semibold text-slate-600 dark:text-slate-300';
+        label.textContent = col.label + (col.required ? ' *' : '');
+        wrap.appendChild(label);
+
+        // Voucher vs Bill 2-option toggle
+        if (col.type === 'docType') {
+          const seg = document.createElement('div');
+          seg.className = 'flex items-center p-0.5 rounded-lg border border-slate-300 dark:border-gridborder bg-slate-100 dark:bg-surface';
+          seg.innerHTML = `
+            <input type="hidden" id="field-docType" value="${escapeAttr(currentDocType)}" />
+            <button type="button" data-doctype-btn="Voucher" onclick="setDocType('Voucher')"
+              class="flex-1 py-1.5 rounded-md text-xs font-bold transition ${currentDocType === 'Voucher' ? 'bg-emerald-600 text-white shadow-sm' : 'text-slate-600 dark:text-slate-400'}">
+              Voucher
+            </button>
+            <button type="button" data-doctype-btn="Bill" onclick="setDocType('Bill')"
+              class="flex-1 py-1.5 rounded-md text-xs font-bold transition ${currentDocType === 'Bill' ? 'bg-cyan-600 text-white shadow-sm' : 'text-slate-600 dark:text-slate-400'}">
+              Bill
+            </button>
+          `;
+          wrap.appendChild(seg);
+          grid.appendChild(wrap);
+          return;
+        }
+
+        const row = document.createElement('div');
+        row.className = 'relative flex items-center';
+
+        let input;
+        if (col.type === 'select') {
+          input = document.createElement('select');
+          input.className = 'w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-300 dark:border-gridborder bg-slate-50 dark:bg-surface text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500';
+          col.options.forEach(opt => {
+            const o = document.createElement('option');
+            o.value = opt;
+            o.textContent = opt;
+            input.appendChild(o);
+          });
+        } else {
+          input = document.createElement('input');
+          input.type = (col.type === 'number' || col.type === 'calc') ? 'number' : (col.type === 'date' ? 'date' : 'text');
+          if (input.type === 'number') { input.step = 'any'; input.min = '0'; }
+
+          // Non-forcing datalist for Petty Cash Category (Strictly blank by default)
+          if (col.type === 'datalist' && Array.isArray(col.options)) {
+            const dlId = `dl-${activeTab}-${col.key}`;
+            input.setAttribute('list', dlId);
+            const dl = document.createElement('datalist');
+            dl.id = dlId;
+            col.options.forEach(opt => {
+              const o = document.createElement('option');
+              o.value = opt;
+              dl.appendChild(o);
+            });
+            row.appendChild(dl);
+          }
+
+          const hasMic = (col.type !== 'date');
+          input.className = `w-full pl-2.5 ${hasMic ? 'pr-8' : 'pr-2.5'} py-1.5 text-xs rounded-lg border ${
+            col.type === 'calc'
+              ? 'border-emerald-500/40 bg-emerald-500/10 font-bold text-emerald-700 dark:text-emerald-300'
+              : 'border-slate-300 dark:border-gridborder bg-slate-50 dark:bg-surface text-slate-900 dark:text-slate-100'
+          } focus:outline-none focus:ring-2 focus:ring-emerald-500`;
+
+          if (col.type === 'datalist') input.placeholder = 'Blank — speak or type category';
+          else if (col.type === 'voucher') input.placeholder = currentDocType === 'Voucher' ? `Auto ${getNextVoucherNo(activeTab)}` : 'Enter Bill No';
+          else if (col.type === 'calc') input.placeholder = 'Qty × Rate';
+          else input.placeholder = col.label;
+        }
+
+        input.id = `field-${col.key}`;
+        if (col.required) input.required = true;
+
+        if (prefill[col.key] !== undefined && prefill[col.key] !== '') {
+          input.value = prefill[col.key];
+        } else if (col.type === 'date') {
+          input.value = getTodayISO();
+        } else if (col.type === 'voucher' && currentDocType === 'Voucher') {
+          input.value = getNextVoucherNo();
+        } else if (col.type === 'datalist') {
+          input.value = '';
+        }
+
+        if (activeTab === 'materials') {
+          if (col.key === 'qty' || col.key === 'rate') {
+            input.addEventListener('input', () => {
+              amountManualOverride = false;
+              calcMaterialAmount();
+            });
+          }
+          if (col.key === 'amount') {
+            input.addEventListener('input', () => { amountManualOverride = true; });
+          }
+        }
+
+        row.appendChild(input);
+
+        if (col.type !== 'date' && col.type !== 'select') {
+          const mic = document.createElement('button');
+          mic.type = 'button';
+          mic.title = `Dictate ${col.label}`;
+          mic.className = 'absolute right-1.5 p-1 rounded text-slate-400 hover:text-emerald-400 transition';
+          mic.onclick = () => startSingleFieldVoice(col.key, col.label);
+          mic.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 18.75a6 6 0 006-6v-1.5m-6 7.5a6 6 0 01-6-6v-1.5m6 7.5v3.75m-3.75 0h7.5M12 15.75a3 3 0 01-3-3V4.5a3 3 0 116 0v8.25a3 3 0 01-3 3z"/></svg>`;
+          row.appendChild(mic);
+        }
+
+        wrap.appendChild(row);
+
+        // Quick-tap Unit chips for Materials
+        if (activeTab === 'materials' && col.key === 'unit') {
+          const chips = document.createElement('div');
+          chips.className = 'flex flex-wrap gap-1 pt-0.5';
+          chips.innerHTML = UNIT_CHIPS.map(u => `
+            <button type="button" onclick="document.getElementById('field-unit').value='${u}'"
+              class="px-1.5 py-0.5 rounded text-[9.5px] font-semibold bg-slate-100 dark:bg-surface hover:bg-emerald-500/20 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-gridborder transition">
+              ${u}
+            </button>
+          `).join('');
+          wrap.appendChild(chips);
+        }
+
+        grid.appendChild(wrap);
+      });
+
+      if (activeTab === 'materials' && !prefill.amount) calcMaterialAmount();
+    }
+
+    function setDocType(type, billNoOverride = null) {
+      const hidden = document.getElementById('field-docType');
+      if (hidden) hidden.value = type;
+
+      document.querySelectorAll('[data-doctype-btn]').forEach(btn => {
+        const isVch = btn.getAttribute('data-doctype-btn') === 'Voucher';
+        const active = btn.getAttribute('data-doctype-btn') === type;
+        btn.className = active
+          ? `flex-1 py-1.5 rounded-md text-xs font-bold transition text-white shadow-sm ${isVch ? 'bg-emerald-600' : 'bg-cyan-600'}`
+          : 'flex-1 py-1.5 rounded-md text-xs font-bold transition text-slate-600 dark:text-slate-400';
+      });
+
+      const vInput = document.getElementById('field-voucherNo');
+      if (!vInput) return;
+      if (type === 'Voucher') {
+        vInput.placeholder = `Auto ${getNextVoucherNo(activeTab)}`;
+        if (!editingId || !vInput.value.trim()) vInput.value = getNextVoucherNo(activeTab);
+      } else {
+        vInput.placeholder = 'Enter Bill No';
+        if (billNoOverride !== null) vInput.value = billNoOverride;
+        else if (/^(?:MAT-VCH|PC-VCH|VCH)-\d+$/i.test(vInput.value.trim())) vInput.value = '';
+      }
+    }
+
+    function calcMaterialAmount() {
+      if (amountManualOverride) return;
+      const qty = parseFloat(document.getElementById('field-qty')?.value) || 0;
+      const rate = parseFloat(document.getElementById('field-rate')?.value) || 0;
+      const amtEl = document.getElementById('field-amount');
+      if (amtEl) amtEl.value = (qty * rate) ? Number((qty * rate).toFixed(2)) : '';
+    }
+
+    function saveEntry(e) {
+      e.preventDefault();
+      const cols = state.columns[activeTab];
+      const record = {
+        id: editingId || ('r_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6))
+      };
+
+      const manualSlVal = parseInt(document.getElementById('form-slno-manual').value, 10);
+      if (state.slNoMode === 'manual' && !isNaN(manualSlVal) && manualSlVal > 0) {
+        record.slno = manualSlVal;
+      } else if (!editingId) {
+        record.slno = getCurrentAutoSlNo(activeTab);
+      } else {
+        const prev = state.entries[activeTab].find(x => x.id === editingId);
+        record.slno = prev?.slno || (state.entries[activeTab].findIndex(x => x.id === editingId) + 1);
+      }
+
+      cols.forEach(c => {
+        if (c.key === 'slno') return;
+        const el = document.getElementById(`field-${c.key}`);
+        if (el) record[c.key] = el.value.trim();
+        else if (editingId) {
+          const prev = state.entries[activeTab].find(x => x.id === editingId);
+          record[c.key] = prev ? (prev[c.key] ?? '') : '';
+        }
+      });
+
+      if (!record.date) record.date = getTodayISO();
+      if (!record.docType) record.docType = 'Voucher';
+
+      if (activeTab === 'materials') {
+        const q = parseFloat(record.qty) || 0;
+        const r = parseFloat(record.rate) || 0;
+        const typedAmt = parseFloat(record.amount);
+        record.amount = !isNaN(typedAmt) && typedAmt > 0 ? Number(typedAmt.toFixed(2)) : Number((q * r).toFixed(2));
+      } else {
+        record.amount = parseFloat(record.amount) || 0;
+      }
+
+      if (editingId) {
+        const idx = state.entries[activeTab].findIndex(x => x.id === editingId);
+        if (idx !== -1) state.entries[activeTab][idx] = record;
+        showToast('Entry updated');
+      } else {
+        if (record.docType === 'Voucher') {
+          if (!record.voucherNo) record.voucherNo = getNextVoucherNo(activeTab);
+          if (!state.voucherCounters) state.voucherCounters = { materials: 1, petty: 1 };
+          state.voucherCounters[activeTab] = (state.voucherCounters[activeTab] || 1) + 1;
+        }
+        state.nextSlNo[activeTab] = Math.max((state.nextSlNo[activeTab] || 1) + 1, (Number(record.slno) || 0) + 1);
+        state.entries[activeTab].push(record);
+        showToast('Entry saved');
+        if (state.googleSheetUrl && state.googleSheetAutoSync) {
+          syncRowToGoogleSheet(activeTab, record);
+        }
+      }
+
+      saveState();
+      resetForm();
+      renderSiteFilter();
+      renderTable();
+    }
+
+    function resetForm() {
+      editingId = null;
+      document.getElementById('editing-indicator').classList.add('hidden');
+      document.getElementById('cancel-edit-btn').classList.add('hidden');
+      document.getElementById('save-btn').textContent = 'Save Entry';
+      renderFormFields();
+    }
+
+    // =========================================================================
+    // 6. EXCEL-FORMAT LIVE TABLE
+    // =========================================================================
+    function renderSiteFilter() {
+      const sel = document.getElementById('filter-site');
+      const cur = sel.value;
+      const sites = [...new Set([...state.sites, ...state.entries[activeTab].map(e => (e.siteName || '').trim()).filter(Boolean)])].sort();
+      sel.innerHTML = '<option value="">All Sites</option>' + sites.map(s => `<option value="${escapeAttr(s)}">${escapeHtml(s)}</option>`).join('');
+      sel.value = sites.includes(cur) ? cur : '';
+    }
+
+    function getFilteredRows() {
+      const q = document.getElementById('filter-search').value.trim().toLowerCase();
+      const s = document.getElementById('filter-site').value;
+      const d = document.getElementById('filter-date').value;
+      return state.entries[activeTab].filter(r => {
+        if (s && (r.siteName || '') !== s) return false;
+        if (d && (r.date || '') !== d) return false;
+        if (q && !Object.values(r).join(' ').toLowerCase().includes(q)) return false;
+        return true;
+      });
+    }
+
+    function renderTable() {
+      const cols = state.columns[activeTab].filter(c => c.visible);
+      const rows = getFilteredRows();
+      document.getElementById('row-count-badge').textContent = `${rows.length} ${rows.length === 1 ? 'row' : 'rows'}`;
+
+      const thead = document.getElementById('ledger-thead');
+      const tbody = document.getElementById('ledger-tbody');
+      const tfoot = document.getElementById('ledger-tfoot');
+      const empty = document.getElementById('empty-state');
+
+      thead.innerHTML = `<tr>
+        ${cols.map(c => {
+          const isNum = (c.key === 'amount' || c.key === 'rate' || c.key === 'qty');
+          const stickyCls = c.key === 'slno' ? 'sticky-col bg-slate-100 dark:bg-surface' : '';
+          return `<th class="px-2.5 py-2 border border-slate-200 dark:border-gridborder whitespace-nowrap font-bold ${isNum ? 'text-right' : ''} ${stickyCls}">${escapeHtml(c.label)}</th>`;
+        }).join('')}
+        <th class="no-print px-2.5 py-2 border border-slate-200 dark:border-gridborder text-center whitespace-nowrap font-bold">Actions</th>
+      </tr>`;
+
+      if (!rows.length) {
+        tbody.innerHTML = '';
+        tfoot.innerHTML = '';
+        empty.classList.remove('hidden');
+        return;
+      }
+      empty.classList.add('hidden');
+
+      let totalAmt = 0;
+      tbody.innerHTML = rows.map((r, i) => {
+        totalAmt += parseFloat(r.amount) || 0;
+
+        const tds = cols.map(c => {
+          const isNum = (c.key === 'amount' || c.key === 'rate' || c.key === 'qty');
+          const stickyCls = c.key === 'slno' ? 'sticky-col bg-white dark:bg-carddark font-bold text-slate-500 dark:text-slate-400' : '';
+          let val = c.key === 'slno' ? (r.slno ?? (i + 1)) : (r[c.key] ?? '');
+
+          if (c.key === 'docType') {
+            const isBill = String(val).toLowerCase() === 'bill';
+            const cls = isBill
+              ? 'bg-cyan-500/15 text-cyan-700 dark:text-cyan-300 border-cyan-500/30'
+              : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30';
+            return `<td class="px-2.5 py-1.5 border border-slate-200 dark:border-gridborder whitespace-nowrap">
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold border ${cls}">${escapeHtml(String(val || 'Voucher'))}</span>
+            </td>`;
+          }
+
+          if (c.key === 'amount' || c.key === 'rate') {
+            const n = parseFloat(val);
+            val = isNaN(n) ? '' : n.toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+          }
+
+          return `<td class="px-2.5 py-1.5 border border-slate-200 dark:border-gridborder whitespace-nowrap ${stickyCls} ${isNum ? 'text-right tabular-nums' : ''} ${c.key === 'amount' ? 'font-bold text-emerald-600 dark:text-emerald-400' : ''}">${escapeHtml(String(val))}</td>`;
+        }).join('');
+
+        return `<tr class="hover:bg-slate-50 dark:hover:bg-surfacehover transition">
+          ${tds}
+          <td class="no-print px-2 py-1.5 border border-slate-200 dark:border-gridborder whitespace-nowrap text-center">
+            <div class="inline-flex items-center gap-1">
+              <button onclick="editRow('${r.id}')" class="px-1.5 py-0.5 rounded bg-cyan-500/10 hover:bg-cyan-500/25 text-cyan-700 dark:text-cyan-300 text-[10.5px] font-semibold">Edit</button>
+              <button onclick="dupRow('${r.id}')" class="px-1.5 py-0.5 rounded bg-emerald-500/10 hover:bg-emerald-500/25 text-emerald-700 dark:text-emerald-300 text-[10.5px] font-semibold">Dup</button>
+              <button onclick="deleteRow('${r.id}')" class="px-1.5 py-0.5 rounded bg-rose-500/10 hover:bg-rose-500/25 text-rose-600 dark:text-rose-400 text-[10.5px] font-semibold">Del</button>
+            </div>
+          </td>
+        </tr>`;
+      }).join('');
+
+      tfoot.innerHTML = `<tr>
+        ${cols.map((c, idx) => {
+          if (idx === 0) return `<td class="sticky-col bg-slate-100 dark:bg-surface px-2.5 py-2 border border-slate-200 dark:border-gridborder text-[10.5px] uppercase">Total</td>`;
+          if (c.key === 'amount') return `<td class="px-2.5 py-2 border border-slate-200 dark:border-gridborder text-right tabular-nums text-emerald-600 dark:text-emerald-400 whitespace-nowrap">₹ ${totalAmt.toLocaleString('en-IN', { maximumFractionDigits: 2 })}</td>`;
+          return `<td class="px-2.5 py-2 border border-slate-200 dark:border-gridborder"></td>`;
+        }).join('')}
+        <td class="no-print px-2.5 py-2 border border-slate-200 dark:border-gridborder"></td>
+      </tr>`;
+    }
+
+    function editRow(id) {
+      const r = state.entries[activeTab].find(x => x.id === id);
+      if (!r) return;
+      editingId = id;
+      document.getElementById('editing-indicator').classList.remove('hidden');
+      document.getElementById('cancel-edit-btn').classList.remove('hidden');
+      document.getElementById('save-btn').textContent = 'Update Entry';
+      renderFormFields(r);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function dupRow(id) {
+      const r = state.entries[activeTab].find(x => x.id === id);
+      if (!r) return;
+      const copy = { ...r, id: 'r_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6) };
+      copy.slno = getCurrentAutoSlNo(activeTab);
+      state.nextSlNo[activeTab] = copy.slno + 1;
+      if (copy.docType === 'Voucher') {
+        copy.voucherNo = getNextVoucherNo(activeTab);
+        if (!state.voucherCounters) state.voucherCounters = { materials: 1, petty: 1 };
+        state.voucherCounters[activeTab] = (state.voucherCounters[activeTab] || 1) + 1;
+      }
+      state.entries[activeTab].push(copy);
+      saveState();
+      renderSiteFilter();
+      renderTable();
+      showToast('Row duplicated');
+    }
+
+    function updateVoucherCounter(tab, val) {
+      const n = Math.max(1, parseInt(val, 10) || 1);
+      if (!state.voucherCounters) state.voucherCounters = { materials: 1, petty: 1 };
+      state.voucherCounters[tab] = n;
+      saveState();
+      const label = tab === 'petty' ? 'Petty Cash' : 'Material';
+      showToast(`Next ${label} Voucher set to ${getNextVoucherNo(tab)}`);
+    }
+
+    function deleteRow(id) {
+      const idx = state.entries[activeTab].findIndex(x => x.id === id);
+      if (idx === -1) return;
+      const [removed] = state.entries[activeTab].splice(idx, 1);
+      lastDeleted = { tab: activeTab, idx, record: removed };
+      if (editingId === id) resetForm();
+      saveState();
+      renderSiteFilter();
+      renderTable();
+      showToast('Row deleted', false, true);
+    }
+
+    function undoDelete() {
+      if (!lastDeleted) return;
+      state.entries[lastDeleted.tab].splice(lastDeleted.idx, 0, lastDeleted.record);
+      lastDeleted = null;
+      saveState();
+      if (activeTab === 'materials' || activeTab === 'petty') {
+        renderSiteFilter();
+        renderTable();
+      }
+      document.getElementById('toast').classList.add('hidden');
+      showToast('Restored deleted row');
+    }
+
+    // =========================================================================
+    // 7. SITE SUMMARY & BUDGET ALERTS
+    // =========================================================================
+    function setSummaryRange(range) {
+      summaryRange = range;
+      document.querySelectorAll('.range-btn').forEach(btn => {
+        const active = btn.getAttribute('data-range') === range;
+        btn.className = active
+          ? 'range-btn px-3 py-1 rounded-lg text-xs font-bold border border-emerald-500 bg-emerald-600 text-white'
+          : 'range-btn px-3 py-1 rounded-lg text-xs font-bold border border-slate-300 dark:border-gridborder bg-slate-50 dark:bg-surface text-slate-600 dark:text-slate-300';
+      });
+      renderSummary();
+    }
+
+    function inDateRange(dateStr, range) {
+      if (range === 'all' || !dateStr) return true;
+      const today = getTodayISO();
+      if (range === 'today') return dateStr === today;
+      const d = new Date(dateStr + 'T00:00:00');
+      const now = new Date(today + 'T00:00:00');
+      const diffDays = (now - d) / 86400000;
+      if (range === 'week') return diffDays >= 0 && diffDays <= 7;
+      if (range === 'month') return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
+      return true;
+    }
+
+    function renderSummary() {
+      const mats = state.entries.materials.filter(r => inDateRange(r.date, summaryRange));
+      const pettys = state.entries.petty.filter(r => inDateRange(r.date, summaryRange));
+
+      const matSum = mats.reduce((s, r) => s + (parseFloat(r.amount) || 0), 0);
+      const pettySum = pettys.reduce((s, r) => s + (parseFloat(r.amount) || 0), 0);
+
+      document.getElementById('kpi-material').textContent = `₹ ${matSum.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
+      document.getElementById('kpi-petty').textContent = `₹ ${pettySum.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
+      document.getElementById('kpi-grand').textContent = `₹ ${(matSum + pettySum).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
+      document.getElementById('kpi-count').textContent = mats.length + pettys.length;
+
+      const bySite = {};
+      [...mats, ...pettys].forEach(r => {
+        const k = (r.siteName || 'Unspecified').trim();
+        bySite[k] = (bySite[k] || 0) + (parseFloat(r.amount) || 0);
+      });
+      renderBarChart('chart-by-site', bySite, 'bg-emerald-500');
+
+      const byCat = {};
+      pettys.forEach(r => {
+        const k = (r.category || 'Uncategorized').trim();
+        byCat[k] = (byCat[k] || 0) + (parseFloat(r.amount) || 0);
+      });
+      renderBarChart('chart-by-category', byCat, 'bg-cyan-500');
+
+      renderBudgetBars(bySite);
+    }
+
+    function renderBarChart(containerId, map, barColor) {
+      const el = document.getElementById(containerId);
+      const entries = Object.entries(map).sort((a, b) => b[1] - a[1]);
+      if (!entries.length) {
+        el.innerHTML = '<p class="text-[11px] text-slate-400">No data for this date range.</p>';
+        return;
+      }
+      const maxVal = entries[0][1] || 1;
+      el.innerHTML = entries.map(([label, val]) => {
+        const pct = Math.max(4, Math.round((val / maxVal) * 100));
+        return `<div class="space-y-1">
+          <div class="flex justify-between text-[11px]">
+            <span class="font-semibold text-slate-700 dark:text-slate-200 truncate pr-2">${escapeHtml(label)}</span>
+            <span class="font-bold tabular-nums text-slate-900 dark:text-white">₹ ${val.toLocaleString('en-IN', { maximumFractionDigits: 0 })}</span>
+          </div>
+          <div class="w-full h-2.5 bg-slate-200 dark:bg-surface rounded-full overflow-hidden">
+            <div class="h-full ${barColor} rounded-full transition-all duration-300" style="width:${pct}%"></div>
+          </div>
+        </div>`;
+      }).join('');
+    }
+
+    function renderBudgetBars(bySite) {
+      const el = document.getElementById('budget-bars-list');
+      const allSites = [...new Set([...state.sites, ...Object.keys(bySite)])];
+      el.innerHTML = allSites.map(site => {
+        const spent = bySite[site] || 0;
+        const budget = parseFloat(state.budgets[site]) || 0;
+        const pct = budget > 0 ? Math.min(100, Math.round((spent / budget) * 100)) : 0;
+        const over = budget > 0 && spent > budget;
+        const color = over ? 'bg-rose-500' : (pct > 80 ? 'bg-amber-500' : 'bg-emerald-500');
+
+        return `<div class="p-2.5 rounded-xl border border-slate-200 dark:border-gridborder bg-slate-50 dark:bg-surface space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-bold truncate">${escapeHtml(site)}</span>
+            <input type="number" min="0" placeholder="Set ₹ budget" value="${budget || ''}"
+              onchange="setSiteBudget('${escapeAttr(site)}', this.value)"
+              class="w-24 px-1.5 py-0.5 text-[10.5px] rounded border border-slate-300 dark:border-gridborder bg-white dark:bg-carddark text-right focus:outline-none" />
+          </div>
+          <div class="w-full h-2 bg-slate-200 dark:bg-void rounded-full overflow-hidden">
+            <div class="h-full ${color} rounded-full transition-all" style="width:${budget > 0 ? pct : 0}%"></div>
+          </div>
+          <div class="flex justify-between text-[10px] text-slate-500 dark:text-slate-400">
+            <span>Spent: ₹ ${spent.toLocaleString('en-IN')}</span>
+            <span class="${over ? 'text-rose-400 font-bold' : ''}">${budget > 0 ? (over ? 'Over budget!' : `${pct}% used`) : 'No limit set'}</span>
+          </div>
+        </div>`;
+      }).join('');
+    }
+
+    function setSiteBudget(site, val) {
+      const n = parseFloat(val);
+      if (isNaN(n) || n <= 0) delete state.budgets[site];
+      else state.budgets[site] = n;
+      saveState();
+      renderSummary();
+    }
+
+    // =========================================================================
+    // 8. SETTINGS (Unlocked Sl.No, Sl.No Mode, Voucher Counter, Sites, Backup)
+    // =========================================================================
+    function setSettingsColTab(tab) {
+      settingsColTab = tab;
+      document.querySelectorAll('.sct-btn').forEach(btn => {
+        const active = btn.getAttribute('data-sct') === tab;
+        btn.className = active
+          ? 'sct-btn px-2.5 py-1 rounded text-xs font-bold bg-emerald-600 text-white'
+          : 'sct-btn px-2.5 py-1 rounded text-xs font-bold text-slate-600 dark:text-slate-400';
+      });
+      renderSettingsColumns();
+    }
+
+    function renderSettingsColumns() {
+      const box = document.getElementById('settings-cols-list');
+      // EVERY column including Sl.No is fully unlocked and toggleable!
+      box.innerHTML = state.columns[settingsColTab].map((c, idx) => `
+        <label class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-medium cursor-pointer transition ${
+          c.visible
+            ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-300'
+            : 'bg-slate-100 dark:bg-surface border-slate-200 dark:border-gridborder text-slate-400 line-through'
+        }">
+          <input type="checkbox" ${c.visible ? 'checked' : ''}
+            onchange="toggleColumn(${idx}, this.checked)" class="accent-emerald-600" />
+          <span>${escapeHtml(c.label)}</span>
+          ${c.custom ? `<button type="button" onclick="removeCustomColumn(${idx})" class="ml-1 text-rose-500 font-bold">×</button>` : ''}
+        </label>
+      `).join('');
+    }
+
+    function toggleColumn(idx, visible) {
+      state.columns[settingsColTab][idx].visible = visible;
+      saveState();
+      renderSettingsColumns();
+      showToast(`${state.columns[settingsColTab][idx].label} ${visible ? 'shown' : 'hidden'}`);
+    }
+
+    function addCustomColumn() {
+      const inp = document.getElementById('settings-new-col');
+      const name = inp.value.trim();
+      if (!name) return showToast('Enter a column name', true);
+      state.columns[settingsColTab].push({
+        key: 'c_' + name.toLowerCase().replace(/[^a-z0-9]+/g, '_') + '_' + Date.now().toString().slice(-3),
+        label: name,
+        type: 'text',
+        visible: true,
+        custom: true
+      });
+      inp.value = '';
+      saveState();
+      renderSettingsColumns();
+      showToast(`Added column "${name}"`);
+    }
+
+    function removeCustomColumn(idx) {
+      state.columns[settingsColTab].splice(idx, 1);
+      saveState();
+      renderSettingsColumns();
+    }
+
+    function renderSlNoSettingsUI() {
+      const isAuto = state.slNoMode === 'auto';
+      document.getElementById('slmode-auto').className = isAuto
+        ? 'px-2.5 py-1 rounded text-[11px] font-bold bg-emerald-600 text-white'
+        : 'px-2.5 py-1 rounded text-[11px] font-bold text-slate-500 dark:text-slate-400';
+      document.getElementById('slmode-manual').className = !isAuto
+        ? 'px-2.5 py-1 rounded text-[11px] font-bold bg-cyan-600 text-white'
+        : 'px-2.5 py-1 rounded text-[11px] font-bold text-slate-500 dark:text-slate-400';
+
+      document.getElementById('next-slno-materials').value = state.nextSlNo?.materials || 1;
+      document.getElementById('next-slno-petty').value = state.nextSlNo?.petty || 1;
+    }
+
+    function setSlNoMode(mode) {
+      state.slNoMode = mode;
+      saveState();
+      renderSlNoSettingsUI();
+      showToast(`Sl.No mode set to ${mode === 'auto' ? 'Auto' : 'Manual Editable'}`);
+    }
+
+    function updateNextSlNo(tab, val) {
+      const n = Math.max(1, parseInt(val, 10) || 1);
+      state.nextSlNo[tab] = n;
+      saveState();
+      showToast(`Next ${tab} Sl.No set to ${n}`);
+    }
+
+    function renderSettingsSites() {
+      const box = document.getElementById('settings-sites-list');
+      box.innerHTML = state.sites.map((s, idx) => `
+        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-cyan-500/30 bg-cyan-500/10 text-cyan-700 dark:text-cyan-300 text-xs font-semibold">
+          ${escapeHtml(s)}
+          <button type="button" onclick="removeQuickSite(${idx})" class="text-rose-500 hover:text-rose-400 font-bold">×</button>
+        </span>
+      `).join('');
+    }
+
+    function addQuickSite() {
+      const inp = document.getElementById('settings-new-site');
+      const name = inp.value.trim();
+      if (!name) return showToast('Enter a site name', true);
+      if (!state.sites.includes(name)) state.sites.push(name);
+      inp.value = '';
+      saveState();
+      renderSettingsSites();
+      showToast(`Added site "${name}"`);
+    }
+
+    function removeQuickSite(idx) {
+      state.sites.splice(idx, 1);
+      saveState();
+      renderSettingsSites();
+    }
+
+    function renderGoogleSheetSettingsUI() {
+      const urlEl = document.getElementById('gs-webapp-url');
+      const autoEl = document.getElementById('gs-auto-sync');
+      const badge = document.getElementById('gs-status-badge');
+      if (urlEl) urlEl.value = state.googleSheetUrl || '';
+      if (autoEl) autoEl.checked = state.googleSheetAutoSync !== false;
+      if (badge) {
+        if (state.googleSheetUrl) {
+          badge.textContent = 'Connected';
+          badge.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-600 dark:text-emerald-300';
+        } else {
+          badge.textContent = 'Not Connected';
+          badge.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200 dark:bg-surface text-slate-500 dark:text-slate-400';
+        }
+      }
+    }
+
+    function saveGoogleSheetUrl() {
+      const url = (document.getElementById('gs-webapp-url').value || '').trim();
+      if (url && !url.startsWith('https://script.google.com/')) {
+        return showToast('URL must start with https://script.google.com/', true);
+      }
+      state.googleSheetUrl = url;
+      saveState();
+      renderGoogleSheetSettingsUI();
+      showToast(url ? 'Google Sheets URL saved!' : 'Google Sheets URL cleared');
+    }
+
+    function toggleGoogleSheetAutoSync(checked) {
+      state.googleSheetAutoSync = checked;
+      saveState();
+      showToast(`Auto-sync ${checked ? 'enabled' : 'disabled'}`);
+    }
+
+    async function syncRowToGoogleSheet(mode, record) {
+      if (!state.googleSheetUrl) return;
+      const cols = state.columns[mode].filter(c => c.visible);
+      const headers = cols.map(c => c.label);
+      const row = cols.map(c => c.key === 'slno' ? (record.slno ?? '') : (record[c.key] ?? ''));
+      const sheetName = mode === 'petty' ? 'Petty Cash' : 'Materials';
+      try {
+        await fetch(state.googleSheetUrl, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ sheetName, headers, row })
+        });
+        showToast(`Synced to Google Sheet (${sheetName})`);
+      } catch (err) {
+        console.warn('Google Sheet sync error:', err);
+        showToast('Saved locally (Sheet sync offline)', true);
+      }
+    }
+
+    async function testGoogleSheetSync() {
+      if (!state.googleSheetUrl) return showToast('Save your Web App URL first', true);
+      try {
+        await fetch(state.googleSheetUrl, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            sheetName: 'Materials',
+            headers: ['Sl.No', 'Date', 'Site Name', 'Doc Type', 'Voucher / Bill No', 'Material', 'Qty', 'Unit', 'Rate', 'Amount', 'Supplier'],
+            row: ['TEST', getTodayISO(), 'Test Connection', 'Voucher', 'TEST-001', 'Connection Check', 1, 'Nos', 0, 0, 'BMJ and Company']
+          })
+        });
+        showToast('Test row sent! Check your Google Sheet');
+      } catch (err) {
+        showToast('Test sync failed — check URL', true);
+      }
+    }
+
+    function exportJSONBackup() {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `BMJ_and_Company_Backup_${getTodayISO()}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('JSON Backup downloaded');
+    }
+
+    function importJSONBackup(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          if (!parsed.entries || !parsed.columns) throw new Error('Invalid JSON');
+          state = parsed;
+          applyTheme();
+          setFontSize(state.fontSize || 'xs');
+          saveState();
+          renderSettingsColumns();
+          renderSlNoSettingsUI();
+          renderSettingsSites();
+          showToast('Backup restored successfully');
+        } catch (err) {
+          showToast('Invalid JSON backup file', true);
+        }
+      };
+      reader.readAsText(file);
+      event.target.value = '';
+    }
+
+    function openClearModal() { document.getElementById('clear-modal').classList.remove('hidden'); }
+    function closeClearModal() { document.getElementById('clear-modal').classList.add('hidden'); }
+    function confirmClearAllData() {
+      state.entries = { materials: [], petty: [] };
+      state.voucherCounters = { materials: 1, petty: 1 };
+      state.nextSlNo = { materials: 1, petty: 1 };
+      saveState();
+      closeClearModal();
+      if (activeTab === 'settings') renderSlNoSettingsUI();
+      showToast('All data cleared');
+    }
+
+    // =========================================================================
+    // 9. EXCEL (.XLSX) & CSV EXPORTS
+    // =========================================================================
+    function buildSheetObjects(mode) {
+      const cols = state.columns[mode].filter(c => c.visible);
+      return state.entries[mode].map((r, i) => {
+        const obj = {};
+        cols.forEach(c => { obj[c.label] = c.key === 'slno' ? (r.slno ?? (i + 1)) : (r[c.key] ?? ''); });
+        return obj;
+      });
+    }
+
+    function exportActiveExcel() {
+      if (typeof XLSX === 'undefined') return exportCSV();
+      const targetTab = (activeTab === 'petty') ? 'petty' : 'materials';
+      const data = buildSheetObjects(targetTab);
+      if (!data.length) return showToast('No rows to export', true);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(data), targetTab === 'materials' ? 'Materials' : 'Petty Cash');
+      XLSX.writeFile(wb, `BMJ_and_Company_${targetTab}_${getTodayISO()}.xlsx`);
+      showToast('Active sheet exported (.xlsx)');
+    }
+
+    function exportThreeSheets() {
+      if (typeof XLSX === 'undefined') return showToast('SheetJS library not loaded', true);
+      const m = buildSheetObjects('materials');
+      const p = buildSheetObjects('petty');
+
+      const matSum = state.entries.materials.reduce((s, r) => s + (parseFloat(r.amount) || 0), 0);
+      const pettySum = state.entries.petty.reduce((s, r) => s + (parseFloat(r.amount) || 0), 0);
+      const summaryRows = [
+        { Metric: 'Total Material Spend', Value: matSum },
+        { Metric: 'Total Petty Cash Spend', Value: pettySum },
+        { Metric: 'Grand Total', Value: matSum + pettySum },
+        { Metric: 'Total Entries', Value: state.entries.materials.length + state.entries.petty.length }
+      ];
+
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(m.length ? m : [{ Info: 'No Material Entries' }]), 'Materials');
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(p.length ? p : [{ Info: 'No Petty Cash Entries' }]), 'Petty Cash');
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(summaryRows), 'Site Summary');
+      XLSX.writeFile(wb, `BMJ_and_Company_Ledger_${getTodayISO()}.xlsx`);
+      showToast('3-Sheet Excel exported (.xlsx)');
+    }
+
+    function exportCSV() {
+      const targetTab = (activeTab === 'petty') ? 'petty' : 'materials';
+      const cols = state.columns[targetTab].filter(c => c.visible);
+      const rows = state.entries[targetTab];
+      if (!rows.length) return showToast('No rows to export', true);
+      const csv = [
+        cols.map(c => `"${c.label.replace(/"/g, '""')}"`).join(','),
+        ...rows.map((r, i) => cols.map(c => `"${String(c.key === 'slno' ? (r.slno ?? (i + 1)) : (r[c.key] ?? '')).replace(/"/g, '""')}"`).join(','))
+      ].join('\r\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `BMJ_and_Company_${targetTab}_${getTodayISO()}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('CSV exported');
+    }
+
+    // =========================================================================
+    // 10. HELPERS & BOOT
+    // =========================================================================
+    function showToast(msg, isError = false, showUndo = false) {
+      const t = document.getElementById('toast');
+      document.getElementById('toast-text').textContent = msg;
+      document.getElementById('toast-dot').className = `w-2 h-2 rounded-full shrink-0 ${isError ? 'bg-rose-400' : 'bg-emerald-400'}`;
+      document.getElementById('toast-undo-btn').classList.toggle('hidden', !showUndo);
+      t.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => t.classList.add('hidden'), showUndo ? 5000 : 3200);
+    }
+
+    function cap(s) { return s ? s.charAt(0).toUpperCase() + s.slice(1) : ''; }
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+    }
+    function escapeAttr(s) { return escapeHtml(s); }
+
+    window.onload = function () {
+      applyTheme();
+      setFontSize(state.fontSize || 'xs');
+      setSettingsColTab('materials');
+      saveState();
+      if (!SpeechRecognition) document.getElementById('speech-warning').classList.remove('hidden');
+      switchTab('materials');
+    };
+  </script>
+</body>
+</html>
