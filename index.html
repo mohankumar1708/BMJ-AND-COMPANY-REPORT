@@ -531,6 +531,23 @@
         </div>
       </section>
 
+      <!-- Material Units Editor -->
+      <section class="bg-white dark:bg-carddark rounded-xl border border-slate-200 dark:border-gridborder p-3.5 shadow-sm space-y-3">
+        <div>
+          <h2 class="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">Material Units</h2>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400">Customize the Unit dropdown (e.g., Hrs, Days, Trips, Shifts) for JCB, machinery & materials</p>
+        </div>
+        <div id="settings-units-list" class="flex flex-wrap gap-1.5"></div>
+        <div class="flex gap-2 pt-2 border-t border-slate-200 dark:border-gridborder">
+          <input id="settings-new-unit" type="text" placeholder="Add unit (e.g., Trips, Shifts, Rft)"
+            class="flex-1 px-3 py-1.5 text-xs rounded-lg border border-slate-300 dark:border-gridborder bg-slate-50 dark:bg-surface focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          <button onclick="addUnitOption()"
+            class="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition">
+            + Add Unit
+          </button>
+        </div>
+      </section>
+
       <!-- Google Sheets Live Cloud Sync -->
       <section class="bg-white dark:bg-carddark rounded-xl border border-emerald-500/30 p-3.5 shadow-sm space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
@@ -578,7 +595,7 @@
             ⬆ Import JSON Restore
             <input type="file" accept=".json,application/json" onchange="importJSONBackup(event)" class="hidden" />
           </label>
-          <button onclick="window.print()"
+          <button onclick="openPrintModal()"
             class="px-3.5 py-2 rounded-lg border border-slate-300 dark:border-gridborder bg-slate-50 dark:bg-surface hover:bg-slate-100 dark:hover:bg-surfacehover text-slate-700 dark:text-slate-200 text-xs font-bold transition">
             🖨 Print / Save PDF
           </button>
@@ -620,14 +637,61 @@
     </div>
   </div>
 
+  <!-- In-Page Print Report Date Range Modal -->
+  <div id="print-modal" class="hidden no-print fixed inset-0 z-50 bg-black/65 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-carddark border border-slate-200 dark:border-gridborder rounded-2xl max-w-md w-full p-5 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-200 dark:border-gridborder pb-2">
+        <h3 class="text-sm font-bold text-slate-900 dark:text-white">🖨 Print / Save PDF Report</h3>
+        <button onclick="closePrintModal()" class="text-slate-400 hover:text-slate-200 text-lg leading-none">&times;</button>
+      </div>
+      <div class="space-y-3 text-xs">
+        <div class="grid grid-cols-2 gap-2.5">
+          <div class="space-y-1">
+            <label for="print-from-date" class="block font-semibold text-slate-600 dark:text-slate-300">From Date</label>
+            <input id="print-from-date" type="date"
+              class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-gridborder bg-slate-50 dark:bg-surface text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          </div>
+          <div class="space-y-1">
+            <label for="print-to-date" class="block font-semibold text-slate-600 dark:text-slate-300">To Date</label>
+            <input id="print-to-date" type="date"
+              class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-gridborder bg-slate-50 dark:bg-surface text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          </div>
+        </div>
+        <div class="space-y-1">
+          <label for="print-ledger" class="block font-semibold text-slate-600 dark:text-slate-300">Include Entries</label>
+          <select id="print-ledger"
+            class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-gridborder bg-slate-50 dark:bg-surface text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+            <option value="both">Both (Materials + Petty Cash)</option>
+            <option value="materials">Materials Only</option>
+            <option value="petty">Petty Cash Only</option>
+          </select>
+        </div>
+        <div class="space-y-1">
+          <label for="print-site" class="block font-semibold text-slate-600 dark:text-slate-300">Site Filter (Optional)</label>
+          <select id="print-site"
+            class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-gridborder bg-slate-50 dark:bg-surface text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+            <option value="">All Sites</option>
+          </select>
+        </div>
+      </div>
+      <div class="flex justify-end gap-2 pt-2 border-t border-slate-200 dark:border-gridborder">
+        <button onclick="closePrintModal()" class="px-3.5 py-1.5 rounded-lg border border-slate-300 dark:border-gridborder text-xs font-semibold">Cancel</button>
+        <button onclick="generateAndPrintReport()" class="px-4 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow">Generate & Print</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Dedicated Print Report Container (Visible only when printing) -->
+  <div id="print-report-area" class="hidden print:block p-4 text-slate-900 bg-white"></div>
+
   <script>
     // =========================================================================
     // 1. STATE, CONSTANTS & SCHEMA
     // =========================================================================
     const STORAGE_KEY = 'sitelog_voice_ledger_v2';
     const DEFAULT_SITES = ['Radial', 'Vikrant', 'Gokulam', 'Kuvempunagar'];
-    const UNIT_OPTIONS = ['Bags', 'Tons', 'Kgs', 'Brass', 'Loads', 'Nos', 'Litres', 'Cft', 'm-cum', 'Sqft', 'Bundles', 'Pcs'];
-    const UNIT_CHIPS = ['Bags', 'Tons', 'Loads', 'Nos', 'Brass', 'm-cum'];
+    const UNIT_OPTIONS = ['Bags', 'Tons', 'Kgs', 'Brass', 'Loads', 'Nos', 'Litres', 'Cft', 'm-cum', 'Hrs', 'Days', 'Sqft', 'Bundles', 'Pcs'];
+    const UNIT_CHIPS = ['Bags', 'Tons', 'Loads', 'Nos', 'm-cum', 'Hrs', 'Days'];
     const DEFAULT_COLUMNS = {
       materials: [
         { key: 'slno', label: 'Sl.No', type: 'number', visible: true },
@@ -701,10 +765,13 @@
           const p = JSON.parse(raw);
           const legacyCounter = p.voucherCounter || 1;
           const cols = p.columns || JSON.parse(JSON.stringify(DEFAULT_COLUMNS));
+          const mergedUnits = Array.isArray(p.units) && p.units.length
+            ? [...new Set([...p.units, 'm-cum', 'Hrs', 'Days'])]
+            : [...UNIT_OPTIONS];
           if (cols.materials) {
             cols.materials.forEach(c => {
               if (c.key === 'qty' || c.key === 'rate') c.required = false;
-              if (c.key === 'unit') c.options = [...UNIT_OPTIONS];
+              if (c.key === 'unit') c.options = [...mergedUnits];
             });
           }
           return {
@@ -716,6 +783,7 @@
             googleSheetUrl: p.googleSheetUrl || '',
             googleSheetAutoSync: p.googleSheetAutoSync !== false,
             sites: Array.isArray(p.sites) && p.sites.length ? p.sites : [...DEFAULT_SITES],
+            units: mergedUnits,
             budgets: p.budgets || {},
             recentCommands: Array.isArray(p.recentCommands) ? p.recentCommands.slice(0, 3) : [],
             columns: cols,
@@ -734,6 +802,7 @@
         googleSheetUrl: '',
         googleSheetAutoSync: true,
         sites: [...DEFAULT_SITES],
+        units: [...UNIT_OPTIONS],
         budgets: {},
         recentCommands: [],
         columns: JSON.parse(JSON.stringify(DEFAULT_COLUMNS)),
@@ -823,6 +892,7 @@
         renderSettingsColumns();
         renderSlNoSettingsUI();
         renderSettingsSites();
+        renderSettingsUnits();
         renderGoogleSheetSettingsUI();
         document.getElementById('settings-voucher-mat').value = state.voucherCounters?.materials || 1;
         document.getElementById('settings-next-vch-mat').textContent = getNextVoucherNo('materials');
@@ -1073,14 +1143,19 @@
 
       if (activeTab === 'materials') {
         // Qty & Unit
-        const qtyM = text.match(/(\d+(?:\.\d+)?)\s*(bags?|tons?|tonnes?|kgs?|brass|loads?|nos|numbers?|liters?|litres?|ltr|cft|m[\s-]?cum|cum|m3|cubic\s*met(?:er|re)s?|sqft|bundles?|pcs|pieces?)\b/i);
+        const qtyM = text.match(/(\d+(?:\.\d+)?)\s*(bags?|tons?|tonnes?|kgs?|brass|loads?|nos|numbers?|liters?|litres?|ltr|cft|m[\s-]?cum|cum|m3|cubic\s*met(?:er|re)s?|hrs?|hours?|days?|sqft|bundles?|pcs|pieces?)\b/i);
         if (qtyM) {
           result.qty = qtyM[1];
           const u = qtyM[2].toLowerCase().replace(/\s+/g, '');
+          const unitList = (Array.isArray(state.units) && state.units.length) ? state.units : UNIT_OPTIONS;
           if (/^(m-?cum|cum|m3|cubicmet)/.test(u)) {
             result.unit = 'm-cum';
+          } else if (/^(hr|hrs|hour|hours)$/.test(u)) {
+            result.unit = 'Hrs';
+          } else if (/^(day|days)$/.test(u)) {
+            result.unit = 'Days';
           } else {
-            result.unit = UNIT_OPTIONS.find(o => o.toLowerCase().startsWith(u.slice(0, 3))) || 'Bags';
+            result.unit = unitList.find(o => o.toLowerCase().startsWith(u.slice(0, 3))) || 'Bags';
           }
         }
 
@@ -1320,7 +1395,7 @@
         if (col.type === 'select') {
           input = document.createElement('select');
           input.className = 'w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-300 dark:border-gridborder bg-slate-50 dark:bg-surface text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500';
-          const selectOptions = (col.key === 'unit') ? UNIT_OPTIONS : col.options;
+          const selectOptions = (col.key === 'unit') ? (state.units || UNIT_OPTIONS) : col.options;
           selectOptions.forEach(opt => {
             const o = document.createElement('option');
             o.value = opt;
@@ -1935,6 +2010,47 @@
       showToast(`Removed site "${removed}"`);
     }
 
+    function renderSettingsUnits() {
+      const box = document.getElementById('settings-units-list');
+      if (!box) return;
+      const list = Array.isArray(state.units) ? state.units : UNIT_OPTIONS;
+      box.innerHTML = list.map((unit, idx) => `
+        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/10 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300">
+          ${escapeHtml(unit)}
+          <button type="button" onclick="removeUnitOption(${idx})" class="text-rose-500 font-bold hover:text-rose-400">×</button>
+        </span>
+      `).join('');
+    }
+
+    function addUnitOption() {
+      const inp = document.getElementById('settings-new-unit');
+      const name = inp.value.trim();
+      if (!name) return showToast('Enter a unit name', true);
+      if (!Array.isArray(state.units)) state.units = [...UNIT_OPTIONS];
+      if (state.units.some(u => u.toLowerCase() === name.toLowerCase())) {
+        return showToast('Unit already exists', true);
+      }
+      state.units.push(name);
+      const unitCol = state.columns.materials.find(c => c.key === 'unit');
+      if (unitCol) unitCol.options = [...state.units];
+      inp.value = '';
+      saveState();
+      renderSettingsUnits();
+      showToast(`Added unit "${name}"`);
+    }
+
+    function removeUnitOption(idx) {
+      if (!Array.isArray(state.units) || state.units.length <= 1) {
+        return showToast('Keep at least one unit', true);
+      }
+      const [removed] = state.units.splice(idx, 1);
+      const unitCol = state.columns.materials.find(c => c.key === 'unit');
+      if (unitCol) unitCol.options = [...state.units];
+      saveState();
+      renderSettingsUnits();
+      showToast(`Removed unit "${removed}"`);
+    }
+
     function renderGoogleSheetSettingsUI() {
       const inp = document.getElementById('gs-webapp-url');
       if (inp) inp.value = state.googleSheetUrl || '';
@@ -2118,6 +2234,132 @@
 
     function openClearModal() { document.getElementById('clear-modal').classList.remove('hidden'); }
     function closeClearModal() { document.getElementById('clear-modal').classList.add('hidden'); }
+
+    function openPrintModal() {
+      const today = getTodayISO();
+      const firstOfMonth = today.slice(0, 8) + '01';
+      document.getElementById('print-from-date').value = firstOfMonth;
+      document.getElementById('print-to-date').value = today;
+
+      const siteSel = document.getElementById('print-site');
+      const allSites = [...new Set([
+        ...state.sites,
+        ...state.entries.materials.map(e => (e.siteName || '').trim()),
+        ...state.entries.petty.map(e => (e.siteName || '').trim())
+      ].filter(Boolean))].sort();
+      siteSel.innerHTML = '<option value="">All Sites</option>' +
+        allSites.map(s => `<option value="${escapeAttr(s)}">${escapeHtml(s)}</option>`).join('');
+
+      document.getElementById('print-modal').classList.remove('hidden');
+    }
+
+    function closePrintModal() {
+      document.getElementById('print-modal').classList.add('hidden');
+    }
+
+    function generateAndPrintReport() {
+      const from = document.getElementById('print-from-date').value;
+      const to = document.getElementById('print-to-date').value;
+      const ledger = document.getElementById('print-ledger').value;
+      const siteFilter = document.getElementById('print-site').value;
+
+      if (from && to && from > to) {
+        return showToast('"From Date" cannot be after "To Date"', true);
+      }
+
+      const inRange = (r) => {
+        const d = r.date || '';
+        if (from && d < from) return false;
+        if (to && d > to) return false;
+        if (siteFilter && (r.siteName || '').trim() !== siteFilter) return false;
+        return true;
+      };
+
+      const renderSection = (title, mode) => {
+        const cols = state.columns[mode].filter(c => c.visible);
+        const rows = state.entries[mode].filter(inRange);
+        let total = 0;
+
+        const bodyRows = rows.length
+          ? rows.map((r, i) => {
+              total += parseFloat(r.amount) || 0;
+              return `<tr>${cols.map(c => {
+                let val = c.key === 'slno' ? (r.slno ?? (i + 1)) : (r[c.key] ?? '');
+                if (c.key === 'amount' || c.key === 'rate') {
+                  const n = parseFloat(val);
+                  val = isNaN(n) ? '' : n.toLocaleString('en-IN', { maximumFractionDigits: 2 });
+                }
+                const align = (c.key === 'amount' || c.key === 'rate' || c.key === 'qty') ? 'text-align:right;' : '';
+                return `<td style="border:1px solid #94a3b8;padding:4px 6px;font-size:10px;${align}">${escapeHtml(String(val))}</td>`;
+              }).join('')}</tr>`;
+            }).join('')
+          : `<tr><td colspan="${cols.length}" style="border:1px solid #94a3b8;padding:8px;text-align:center;font-size:10px;color:#64748b;">No entries found for selected date range</td></tr>`;
+
+        const html = `
+          <div style="margin-top:16px;">
+            <h3 style="font-size:13px;font-weight:700;margin-bottom:6px;color:#0f172a;">${escapeHtml(title)} (${rows.length} ${rows.length === 1 ? 'entry' : 'entries'})</h3>
+            <table style="width:100%;border-collapse:collapse;">
+              <thead>
+                <tr style="background:#f1f5f9;">
+                  ${cols.map(c => `<th style="border:1px solid #94a3b8;padding:5px 6px;font-size:10px;text-align:left;font-weight:700;">${escapeHtml(c.label)}</th>`).join('')}
+                </tr>
+              </thead>
+              <tbody>${bodyRows}</tbody>
+              <tfoot>
+                <tr style="background:#f8fafc;font-weight:700;">
+                  <td colspan="${Math.max(1, cols.length - 1)}" style="border:1px solid #94a3b8;padding:5px 6px;font-size:10px;text-align:right;">${escapeHtml(title)} Total:</td>
+                  <td style="border:1px solid #94a3b8;padding:5px 6px;font-size:10px;text-align:right;">₹ ${total.toLocaleString('en-IN', { maximumFractionDigits: 2 })}</td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        `;
+        return { html, total, count: rows.length };
+      };
+
+      const rangeText = `${from || 'Start'} to ${to || 'Present'}`;
+      let sectionsHtml = '';
+      let grandTotal = 0;
+
+      if (ledger === 'both' || ledger === 'materials') {
+        const res = renderSection('Materials Ledger', 'materials');
+        sectionsHtml += res.html;
+        grandTotal += res.total;
+      }
+      if (ledger === 'both' || ledger === 'petty') {
+        const res = renderSection('Petty Cash Ledger', 'petty');
+        sectionsHtml += res.html;
+        grandTotal += res.total;
+      }
+
+      const reportArea = document.getElementById('print-report-area');
+      reportArea.innerHTML = `
+        <div style="border-bottom:2px solid #0f172a;padding-bottom:8px;margin-bottom:12px;display:flex;justify-content:space-between;align-items:flex-end;">
+          <div>
+            <h1 style="font-size:18px;font-weight:800;margin:0;color:#0f172a;">BMJ and Company</h1>
+            <p style="font-size:11px;margin:2px 0 0;color:#475569;">SiteLog Voice Ledger — Detailed Statement</p>
+          </div>
+          <div style="text-align:right;font-size:10px;color:#334155;">
+            <div><strong>Date Range:</strong> ${escapeHtml(rangeText)}</div>
+            <div><strong>Site:</strong> ${escapeHtml(siteFilter || 'All Sites')}</div>
+            <div><strong>Printed:</strong> ${escapeHtml(new Date().toLocaleString('en-IN'))}</div>
+          </div>
+        </div>
+        ${sectionsHtml}
+        <div style="margin-top:16px;padding:8px 10px;background:#ecfdf5;border:1px solid #10b981;text-align:right;font-size:13px;font-weight:800;color:#065f46;">
+          Grand Total: ₹ ${grandTotal.toLocaleString('en-IN', { maximumFractionDigits: 2 })}
+        </div>
+      `;
+
+      closePrintModal();
+      const mainEl = document.querySelector('main');
+      if (mainEl) mainEl.classList.add('no-print');
+      setTimeout(() => {
+        window.print();
+        if (mainEl) mainEl.classList.remove('no-print');
+      }, 150);
+    }
+
     function confirmClearAllData() {
       state.entries = { materials: [], petty: [] };
       state.voucherCounters = { materials: 1, petty: 1 };
