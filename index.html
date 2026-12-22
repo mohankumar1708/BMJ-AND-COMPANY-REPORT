@@ -558,6 +558,10 @@
               class="px-3 py-1.5 rounded-lg border border-cyan-500/40 bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-700 dark:text-cyan-300 text-xs font-bold transition whitespace-nowrap">
               Test Sync
             </button>
+            <button type="button" onclick="pullFromGoogleSheet(false)"
+              class="px-3 py-1.5 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold transition whitespace-nowrap">
+              ↻ Pull from Sheet
+            </button>
           </div>
         </div>
       </section>
@@ -1488,6 +1492,9 @@
         const idx = state.entries[activeTab].findIndex(x => x.id === editingId);
         if (idx !== -1) state.entries[activeTab][idx] = record;
         showToast('Entry updated');
+        if (state.googleSheetUrl && state.googleSheetAutoSync) {
+          syncRowToGoogleSheet(activeTab, record, 'update');
+        }
       } else {
         if (record.docType === 'Voucher') {
           if (!record.voucherNo) record.voucherNo = getNextVoucherNo(activeTab);
@@ -1498,7 +1505,7 @@
         state.entries[activeTab].push(record);
         showToast('Entry saved');
         if (state.googleSheetUrl && state.googleSheetAutoSync) {
-          syncRowToGoogleSheet(activeTab, record);
+          syncRowToGoogleSheet(activeTab, record, 'add');
         }
       }
 
@@ -1662,14 +1669,22 @@
       saveState();
       renderSiteFilter();
       renderTable();
+      if (state.googleSheetUrl && state.googleSheetAutoSync) {
+        syncRowToGoogleSheet(activeTab, removed, 'delete');
+      }
       showToast('Row deleted', false, true);
     }
 
     function undoDelete() {
       if (!lastDeleted) return;
       state.entries[lastDeleted.tab].splice(lastDeleted.idx, 0, lastDeleted.record);
+      const restored = lastDeleted.record;
+      const restoredTab = lastDeleted.tab;
       lastDeleted = null;
       saveState();
+      if (state.googleSheetUrl && state.googleSheetAutoSync) {
+        syncRowToGoogleSheet(restoredTab, restored, 'add');
+      }
       if (activeTab === 'materials' || activeTab === 'petty') {
         renderSiteFilter();
         renderTable();
@@ -1833,13 +1848,11 @@
       const inp = document.getElementById('settings-new-col');
       const name = inp.value.trim();
       if (!name) return showToast('Enter a column name', true);
-      state.columns[settingsColTab].push({
-        key: 'c_' + name.toLowerCase().replace(/[^a-z0-9]+/g, '_') + '_' + Date.now().toString().slice(-3),
-        label: name,
-        type: 'text',
-        visible: true,
-        custom: true
-      });
+      const key = 'custom_' + name.toLowerCase().replace(/[^a-z0-9]+/g, '_');
+      if (state.columns[settingsColTab].some(c => c.key === key)) {
+        return showToast('Column already exists', true);
+      }
+      state.columns[settingsColTab].push({ key, label: name, type: 'text', visible: true, custom: true });
       inp.value = '';
       saveState();
       renderSettingsColumns();
@@ -1847,44 +1860,56 @@
     }
 
     function removeCustomColumn(idx) {
+      const col = state.columns[settingsColTab][idx];
+      if (!col || !col.custom) return;
       state.columns[settingsColTab].splice(idx, 1);
       saveState();
       renderSettingsColumns();
+      showToast(`Removed column "${col.label}"`);
     }
 
     function renderSlNoSettingsUI() {
-      const isAuto = state.slNoMode === 'auto';
-      document.getElementById('slmode-auto').className = isAuto
-        ? 'px-2.5 py-1 rounded text-[11px] font-bold bg-emerald-600 text-white'
-        : 'px-2.5 py-1 rounded text-[11px] font-bold text-slate-500 dark:text-slate-400';
-      document.getElementById('slmode-manual').className = !isAuto
-        ? 'px-2.5 py-1 rounded text-[11px] font-bold bg-cyan-600 text-white'
-        : 'px-2.5 py-1 rounded text-[11px] font-bold text-slate-500 dark:text-slate-400';
-
-      document.getElementById('next-slno-materials').value = state.nextSlNo?.materials || 1;
-      document.getElementById('next-slno-petty').value = state.nextSlNo?.petty || 1;
+      const isAuto = state.slNoMode !== 'manual';
+      const autoBtn = document.getElementById('slmode-auto');
+      const manBtn = document.getElementById('slmode-manual');
+      if (autoBtn) {
+        autoBtn.className = isAuto
+          ? 'px-2.5 py-1 rounded text-[11px] font-bold bg-emerald-600 text-white transition'
+          : 'px-2.5 py-1 rounded text-[11px] font-bold text-slate-600 dark:text-slate-400 transition';
+      }
+      if (manBtn) {
+        manBtn.className = !isAuto
+          ? 'px-2.5 py-1 rounded text-[11px] font-bold bg-emerald-600 text-white transition'
+          : 'px-2.5 py-1 rounded text-[11px] font-bold text-slate-600 dark:text-slate-400 transition';
+      }
+      const mEl = document.getElementById('next-slno-materials');
+      const pEl = document.getElementById('next-slno-petty');
+      if (mEl) mEl.value = state.nextSlNo?.materials || 1;
+      if (pEl) pEl.value = state.nextSlNo?.petty || 1;
     }
 
     function setSlNoMode(mode) {
       state.slNoMode = mode;
       saveState();
       renderSlNoSettingsUI();
-      showToast(`Sl.No mode set to ${mode === 'auto' ? 'Auto' : 'Manual Editable'}`);
+      showToast(`Sl.No mode set to ${mode === 'manual' ? 'Manual Editable' : 'Auto'}`);
     }
 
     function updateNextSlNo(tab, val) {
       const n = Math.max(1, parseInt(val, 10) || 1);
+      if (!state.nextSlNo) state.nextSlNo = { materials: 1, petty: 1 };
       state.nextSlNo[tab] = n;
       saveState();
-      showToast(`Next ${tab} Sl.No set to ${n}`);
+      showToast(`Next ${tab === 'petty' ? 'Petty Cash' : 'Materials'} Sl.No set to ${n}`);
     }
 
     function renderSettingsSites() {
       const box = document.getElementById('settings-sites-list');
-      box.innerHTML = state.sites.map((s, idx) => `
-        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-cyan-500/30 bg-cyan-500/10 text-cyan-700 dark:text-cyan-300 text-xs font-semibold">
-          ${escapeHtml(s)}
-          <button type="button" onclick="removeQuickSite(${idx})" class="text-rose-500 hover:text-rose-400 font-bold">×</button>
+      if (!box) return;
+      box.innerHTML = state.sites.map((site, idx) => `
+        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-cyan-500/10 border border-cyan-500/30 text-cyan-700 dark:text-cyan-300">
+          ${escapeHtml(site)}
+          <button type="button" onclick="removeQuickSite(${idx})" class="text-rose-500 font-bold hover:text-rose-400">×</button>
         </span>
       `).join('');
     }
@@ -1893,7 +1918,10 @@
       const inp = document.getElementById('settings-new-site');
       const name = inp.value.trim();
       if (!name) return showToast('Enter a site name', true);
-      if (!state.sites.includes(name)) state.sites.push(name);
+      if (state.sites.some(s => s.toLowerCase() === name.toLowerCase())) {
+        return showToast('Site already exists', true);
+      }
+      state.sites.push(name);
       inp.value = '';
       saveState();
       renderSettingsSites();
@@ -1901,25 +1929,117 @@
     }
 
     function removeQuickSite(idx) {
-      state.sites.splice(idx, 1);
+      const [removed] = state.sites.splice(idx, 1);
       saveState();
       renderSettingsSites();
+      showToast(`Removed site "${removed}"`);
     }
 
     function renderGoogleSheetSettingsUI() {
-      const urlEl = document.getElementById('gs-webapp-url');
-      const autoEl = document.getElementById('gs-auto-sync');
+      const inp = document.getElementById('gs-webapp-url');
+      if (inp) inp.value = state.googleSheetUrl || '';
+      const chk = document.getElementById('gs-auto-sync');
+      if (chk) chk.checked = state.googleSheetAutoSync !== false;
       const badge = document.getElementById('gs-status-badge');
-      if (urlEl) urlEl.value = state.googleSheetUrl || '';
-      if (autoEl) autoEl.checked = state.googleSheetAutoSync !== false;
       if (badge) {
         if (state.googleSheetUrl) {
           badge.textContent = 'Connected';
-          badge.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-600 dark:text-emerald-300';
+          badge.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-700 dark:text-emerald-300';
         } else {
           badge.textContent = 'Not Connected';
           badge.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200 dark:bg-surface text-slate-500 dark:text-slate-400';
         }
+      }
+    }
+
+    async function syncRowToGoogleSheet(mode, record, action = 'add') {
+      if (!state.googleSheetUrl) return;
+      const cols = state.columns[mode].filter(c => c.visible);
+      const headers = cols.map(c => c.label);
+      const row = cols.map(c => c.key === 'slno' ? (record.slno ?? '') : (record[c.key] ?? ''));
+      const sheetName = mode === 'petty' ? 'Petty Cash' : 'Materials';
+      try {
+        await fetch(state.googleSheetUrl, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            sheetName,
+            action,
+            voucherNo: record.voucherNo || '',
+            slno: record.slno ?? '',
+            headers,
+            row
+          })
+        });
+        const label = action === 'delete' ? 'Deleted from' : (action === 'update' ? 'Updated in' : 'Synced to');
+        showToast(`${label} Google Sheet (${sheetName})`);
+      } catch (err) {
+        console.warn('Google Sheet sync error:', err);
+        showToast('Saved locally (Sheet sync offline)', true);
+      }
+    }
+
+    function sheetRowsToEntries(sheetRows, mode) {
+      if (!Array.isArray(sheetRows)) return [];
+      const cols = state.columns[mode];
+      return sheetRows
+        .filter(obj => obj && Object.values(obj).some(v => String(v ?? '').trim() !== ''))
+        .map((obj, idx) => {
+          const rec = { id: 'gs_' + mode + '_' + idx + '_' + Date.now() };
+          cols.forEach(c => {
+            const rawVal = obj[c.label];
+            if (rawVal === undefined || rawVal === null) {
+              rec[c.key] = '';
+              return;
+            }
+            if (c.key === 'date') {
+              const s = String(rawVal);
+              rec[c.key] = s.includes('T') ? s.split('T')[0] : s;
+            } else if (c.key === 'amount') {
+              const n = parseFloat(rawVal);
+              rec[c.key] = isNaN(n) ? 0 : n;
+            } else {
+              rec[c.key] = rawVal;
+            }
+          });
+          if (!rec.slno) rec.slno = idx + 1;
+          return rec;
+        });
+    }
+
+    async function pullFromGoogleSheet(silent = false) {
+      if (!state.googleSheetUrl) {
+        if (!silent) showToast('Save your Web App URL first', true);
+        return;
+      }
+      if (!silent) showToast('Syncing from Google Sheet...');
+      try {
+        const res = await fetch(state.googleSheetUrl, { method: 'GET' });
+        const data = await res.json();
+        if (data.status !== 'ok') throw new Error(data.message || 'Sync error');
+
+        if (Array.isArray(data.materials)) {
+          state.entries.materials = sheetRowsToEntries(data.materials, 'materials');
+          state.nextSlNo.materials = state.entries.materials.length + 1;
+        }
+        if (Array.isArray(data.petty)) {
+          state.entries.petty = sheetRowsToEntries(data.petty, 'petty');
+          state.nextSlNo.petty = state.entries.petty.length + 1;
+        }
+
+        saveState();
+        if (activeTab === 'materials' || activeTab === 'petty') {
+          renderSiteFilter();
+          renderTable();
+          renderFormFields();
+        } else if (activeTab === 'summary') {
+          renderSummary();
+        }
+        if (!silent) showToast('Synced from Google Sheet!');
+      } catch (err) {
+        console.warn('Pull from sheet error:', err);
+        if (!silent) showToast('Could not pull from Sheet — check deployment', true);
       }
     }
 
@@ -1938,26 +2058,6 @@
       state.googleSheetAutoSync = checked;
       saveState();
       showToast(`Auto-sync ${checked ? 'enabled' : 'disabled'}`);
-    }
-
-    async function syncRowToGoogleSheet(mode, record) {
-      if (!state.googleSheetUrl) return;
-      const cols = state.columns[mode].filter(c => c.visible);
-      const headers = cols.map(c => c.label);
-      const row = cols.map(c => c.key === 'slno' ? (record.slno ?? '') : (record[c.key] ?? ''));
-      const sheetName = mode === 'petty' ? 'Petty Cash' : 'Materials';
-      try {
-        await fetch(state.googleSheetUrl, {
-          method: 'POST',
-          mode: 'no-cors',
-          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({ sheetName, headers, row })
-        });
-        showToast(`Synced to Google Sheet (${sheetName})`);
-      } catch (err) {
-        console.warn('Google Sheet sync error:', err);
-        showToast('Saved locally (Sheet sync offline)', true);
-      }
     }
 
     async function testGoogleSheetSync() {
@@ -2140,6 +2240,9 @@
       saveState();
       if (!SpeechRecognition) document.getElementById('speech-warning').classList.remove('hidden');
       switchTab('materials');
+      if (state.googleSheetUrl && state.googleSheetAutoSync) {
+        pullFromGoogleSheet(true);
+      }
     };
   </script>
 </body>
