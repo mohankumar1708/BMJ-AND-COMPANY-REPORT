@@ -2102,9 +2102,15 @@
       return sheetRows
         .filter(obj => obj && Object.values(obj).some(v => String(v ?? '').trim() !== ''))
         .map((obj, idx) => {
+          const lowerObj = {};
+          Object.keys(obj).forEach(k => {
+            lowerObj[String(k).trim().toLowerCase()] = obj[k];
+          });
           const rec = { id: 'gs_' + mode + '_' + idx + '_' + Date.now() };
           cols.forEach(c => {
-            const rawVal = obj[c.label];
+            const rawVal = obj[c.label] !== undefined
+              ? obj[c.label]
+              : lowerObj[String(c.label).trim().toLowerCase()];
             if (rawVal === undefined || rawVal === null) {
               rec[c.key] = '';
               return;
