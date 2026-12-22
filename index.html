@@ -5,6 +5,15 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>BMJ and Company — SiteLog Voice Ledger</title>
 
+  <!-- App Theme & Custom BMJ Logo for Browser Tab, Desktop & Phone Shortcuts -->
+  <meta name="theme-color" content="#0b1120" />
+  <meta name="application-name" content="BMJ and Company" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="BMJ Ledger" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link id="favicon-link" rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%2310b981'/%3E%3Cstop offset='100%25' stop-color='%230891b2'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='192' height='192' rx='40' fill='url(%23g)'/%3E%3Ctext x='96' y='112' text-anchor='middle' font-family='Arial,sans-serif' font-size='64' font-weight='800' fill='%23ffffff'%3EBMJ%3C/text%3E%3Ctext x='96' y='146' text-anchor='middle' font-family='Arial,sans-serif' font-size='20' font-weight='700' fill='%23e0f2fe' letter-spacing='3'%3ELEDGER%3C/text%3E%3C/svg%3E" />
+  <link id="apple-icon-link" rel="apple-touch-icon" sizes="192x192" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%2310b981'/%3E%3Cstop offset='100%25' stop-color='%230891b2'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='192' height='192' rx='40' fill='url(%23g)'/%3E%3Ctext x='96' y='112' text-anchor='middle' font-family='Arial,sans-serif' font-size='64' font-weight='800' fill='%23ffffff'%3EBMJ%3C/text%3E%3Ctext x='96' y='146' text-anchor='middle' font-family='Arial,sans-serif' font-size='20' font-weight='700' fill='%23e0f2fe' letter-spacing='3'%3ELEDGER%3C/text%3E%3C/svg%3E" />
+
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
@@ -691,6 +700,7 @@
           if (cols.materials) {
             cols.materials.forEach(c => {
               if (c.key === 'qty' || c.key === 'rate') c.required = false;
+              if (c.key === 'unit') c.options = [...UNIT_OPTIONS];
             });
           }
           return {
@@ -1306,7 +1316,8 @@
         if (col.type === 'select') {
           input = document.createElement('select');
           input.className = 'w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-300 dark:border-gridborder bg-slate-50 dark:bg-surface text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500';
-          col.options.forEach(opt => {
+          const selectOptions = (col.key === 'unit') ? UNIT_OPTIONS : col.options;
+          selectOptions.forEach(opt => {
             const o = document.createElement('option');
             o.value = opt;
             o.textContent = opt;
@@ -2103,6 +2114,26 @@
     function escapeAttr(s) { return escapeHtml(s); }
 
     window.onload = function () {
+      // Inject dynamic Web App Manifest with the BMJ logo for Android/Desktop shortcuts
+      try {
+        const iconHref = document.getElementById('favicon-link')?.href || '';
+        const manifestObj = {
+          name: 'BMJ and Company — SiteLog Voice Ledger',
+          short_name: 'BMJ Ledger',
+          start_url: './',
+          display: 'standalone',
+          background_color: '#0b1120',
+          theme_color: '#0b1120',
+          icons: [{ src: iconHref, sizes: '192x192', type: 'image/svg+xml', purpose: 'any maskable' }]
+        };
+        const manifestLink = document.createElement('link');
+        manifestLink.rel = 'manifest';
+        manifestLink.href = 'data:application/manifest+json;charset=utf-8,' + encodeURIComponent(JSON.stringify(manifestObj));
+        document.head.appendChild(manifestLink);
+      } catch (e) {
+        console.warn('Manifest setup skipped:', e);
+      }
+
       applyTheme();
       setFontSize(state.fontSize || 'xs');
       setSettingsColTab('materials');
