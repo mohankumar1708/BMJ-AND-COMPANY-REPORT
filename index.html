@@ -613,8 +613,8 @@
     // =========================================================================
     const STORAGE_KEY = 'sitelog_voice_ledger_v2';
     const DEFAULT_SITES = ['Radial', 'Vikrant', 'Gokulam', 'Kuvempunagar'];
-    const UNIT_OPTIONS = ['Bags', 'Tons', 'Kgs', 'Brass', 'Loads', 'Nos', 'Litres', 'Cft', 'Sqft', 'Bundles', 'Pcs'];
-    const UNIT_CHIPS = ['Bags', 'Tons', 'Loads', 'Nos', 'Brass'];
+    const UNIT_OPTIONS = ['Bags', 'Tons', 'Kgs', 'Brass', 'Loads', 'Nos', 'Litres', 'Cft', 'm-cum', 'Sqft', 'Bundles', 'Pcs'];
+    const UNIT_CHIPS = ['Bags', 'Tons', 'Loads', 'Nos', 'Brass', 'm-cum'];
     const DEFAULT_COLUMNS = {
       materials: [
         { key: 'slno', label: 'Sl.No', type: 'number', visible: true },
@@ -623,9 +623,9 @@
         { key: 'docType', label: 'Doc Type', type: 'docType', visible: true },
         { key: 'voucherNo', label: 'Voucher / Bill No', type: 'voucher', visible: true },
         { key: 'material', label: 'Material', type: 'text', visible: true, required: true },
-        { key: 'qty', label: 'Qty', type: 'number', visible: true, required: true },
+        { key: 'qty', label: 'Qty', type: 'number', visible: true },
         { key: 'unit', label: 'Unit', type: 'select', options: UNIT_OPTIONS, visible: true },
-        { key: 'rate', label: 'Rate', type: 'number', visible: true, required: true },
+        { key: 'rate', label: 'Rate', type: 'number', visible: true },
         { key: 'amount', label: 'Amount', type: 'calc', visible: true },
         { key: 'supplier', label: 'Supplier', type: 'text', visible: true },
         { key: 'remarks', label: 'Remarks', type: 'text', visible: false }
@@ -687,6 +687,12 @@
         if (raw) {
           const p = JSON.parse(raw);
           const legacyCounter = p.voucherCounter || 1;
+          const cols = p.columns || JSON.parse(JSON.stringify(DEFAULT_COLUMNS));
+          if (cols.materials) {
+            cols.materials.forEach(c => {
+              if (c.key === 'qty' || c.key === 'rate') c.required = false;
+            });
+          }
           return {
             theme: p.theme || 'dark',
             fontSize: p.fontSize || 'xs',
@@ -698,7 +704,7 @@
             sites: Array.isArray(p.sites) && p.sites.length ? p.sites : [...DEFAULT_SITES],
             budgets: p.budgets || {},
             recentCommands: Array.isArray(p.recentCommands) ? p.recentCommands.slice(0, 3) : [],
-            columns: p.columns || JSON.parse(JSON.stringify(DEFAULT_COLUMNS)),
+            columns: cols,
             entries: p.entries || { materials: [], petty: [] }
           };
         }
@@ -1053,11 +1059,15 @@
 
       if (activeTab === 'materials') {
         // Qty & Unit
-        const qtyM = text.match(/(\d+(?:\.\d+)?)\s*(bags?|tons?|tonnes?|kgs?|brass|loads?|nos|numbers?|liters?|litres?|ltr|cft|sqft|bundles?|pcs|pieces?)\b/i);
+        const qtyM = text.match(/(\d+(?:\.\d+)?)\s*(bags?|tons?|tonnes?|kgs?|brass|loads?|nos|numbers?|liters?|litres?|ltr|cft|m[\s-]?cum|cum|m3|cubic\s*met(?:er|re)s?|sqft|bundles?|pcs|pieces?)\b/i);
         if (qtyM) {
           result.qty = qtyM[1];
-          const u = qtyM[2].toLowerCase();
-          result.unit = UNIT_OPTIONS.find(o => o.toLowerCase().startsWith(u.slice(0, 3))) || 'Bags';
+          const u = qtyM[2].toLowerCase().replace(/\s+/g, '');
+          if (/^(m-?cum|cum|m3|cubicmet)/.test(u)) {
+            result.unit = 'm-cum';
+          } else {
+            result.unit = UNIT_OPTIONS.find(o => o.toLowerCase().startsWith(u.slice(0, 3))) || 'Bags';
+          }
         }
 
         // Rate
