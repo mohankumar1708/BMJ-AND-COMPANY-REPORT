@@ -200,6 +200,45 @@
     <!-- ===================================================================== -->
     <div id="view-ledger" class="space-y-3">
 
+      <!-- PETTY CASH ADVANCE / PERSON-WISE BALANCE TRACKER (Visible only on Petty Cash tab) -->
+      <section id="petty-advance-section" class="hidden no-print bg-white dark:bg-carddark rounded-xl border border-cyan-500/30 p-3.5 shadow-sm space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-200 dark:border-gridborder">
+          <div>
+            <h2 class="text-xs sm:text-sm font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
+              💰 Petty Cash Advances (Given to Members)
+            </h2>
+            <p class="text-[10.5px] text-slate-500 dark:text-slate-400"></p>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button type="button" onclick="setPettyMemberFilter('')" id="pc-show-all-btn"
+              class="hidden px-2.5 py-1 rounded-lg border border-cyan-500/40 bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-700 dark:text-cyan-300 text-[10.5px] font-bold transition">
+              Show All Members
+            </button>
+          </div>
+        </div>
+
+        <!-- Quick Add Advance Form -->
+        <div class="grid grid-cols-1 sm:grid-cols-4 gap-2">
+          <input id="adv-date" type="date"
+            class="px-2.5 py-1.5 text-xs rounded-lg border border-slate-300 dark:border-gridborder bg-slate-50 dark:bg-surface text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-cyan-500" />
+          <input id="adv-person" type="text" placeholder="Member Name (e.g. name1, name2)"
+            class="px-2.5 py-1.5 text-xs rounded-lg border border-slate-300 dark:border-gridborder bg-slate-50 dark:bg-surface text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-cyan-500" />
+          <input id="adv-amount" type="number" step="any" min="1" placeholder="Amount Given (₹)"
+            class="px-2.5 py-1.5 text-xs rounded-lg border border-slate-300 dark:border-gridborder bg-slate-50 dark:bg-surface text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-cyan-500" />
+          <div class="flex gap-1.5">
+            <input id="adv-note" type="text" placeholder="Note (optional)"
+              class="flex-1 min-w-0 px-2.5 py-1.5 text-xs rounded-lg border border-slate-300 dark:border-gridborder bg-slate-50 dark:bg-surface text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-cyan-500" />
+            <button type="button" onclick="addPettyAdvance()"
+              class="px-3 py-1.5 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold shadow-sm transition whitespace-nowrap">
+              + Add
+            </button>
+          </div>
+        </div>
+
+        <!-- Person-Wise Summary Cards (Given / Spent / Balance) -->
+        <div id="petty-member-cards" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5"></div>
+      </section>
+
       <!-- GLASSMORPHIC CONTINUOUS VOICE HUD -->
       <section class="no-print voice-hud-glass bg-white/90 dark:bg-surface/85 rounded-xl border border-slate-200 dark:border-gridborder p-3 shadow-md space-y-2.5">
         <!-- Row 1: Mic Controls + Language + Silence Mode + Waveform + Timer -->
@@ -256,7 +295,7 @@
         <!-- Row 2: Editable Transcript Textarea + Fill Form & Clear Buttons -->
         <div class="flex flex-col sm:flex-row gap-2">
           <textarea id="live-transcript" rows="2" oninput="previewDetectedChips()"
-            placeholder="Speak continuously or type/paste here, e.g. 'Yesterday at Radial site 50 bags cement at 380 bill no 12 supplier Balaji'"
+            placeholder="Speak continuously or type/paste here, e.g. 'Yesterday at Radial site 50 bags cement at 380 bill no 12 supplier name'"
             class="flex-1 px-3 py-2 text-xs rounded-xl border border-slate-300 dark:border-gridborder bg-slate-50 dark:bg-carddark text-slate-900 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-500 resize-y min-h-[44px]"></textarea>
 
           <div class="flex sm:flex-col gap-1.5 shrink-0">
@@ -705,7 +744,8 @@
         { key: 'rate', label: 'Rate', type: 'number', visible: true },
         { key: 'amount', label: 'Amount', type: 'calc', visible: true },
         { key: 'supplier', label: 'Supplier', type: 'text', visible: true },
-        { key: 'remarks', label: 'Remarks', type: 'text', visible: false }
+        { key: 'remarks', label: 'Remarks', type: 'text', visible: true },
+        { key: 'incharge', label: 'Incharge', type: 'text', visible: true }
       ],
       petty: [
         { key: 'slno', label: 'Sl.No', type: 'number', visible: true },
@@ -717,7 +757,8 @@
         { key: 'category', label: 'Category', type: 'datalist', options: ['Diesel / Fuel', 'Tea & Snacks', 'Labour Advance', 'Transport', 'Hardware', 'Electrical', 'Water'], visible: true },
         { key: 'amount', label: 'Amount', type: 'number', visible: true, required: true },
         { key: 'paymentMode', label: 'Mode', type: 'select', options: ['Cash', 'UPI', 'Bank', 'Card'], visible: true },
-        { key: 'remarks', label: 'Remarks', type: 'text', visible: true }
+        { key: 'remarks', label: 'Remarks', type: 'text', visible: true },
+        { key: 'spentBy', label: 'Spent By', type: 'text', visible: true }
       ]
     };
 
@@ -739,7 +780,7 @@
     let amountManualOverride = false;
     let lastDeleted = null;
     let toastTimer = null;
-
+    let pettyMemberFilter = '';
     function getTodayISO() {
       const now = new Date();
       return new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().split('T')[0];
@@ -773,6 +814,19 @@
               if (c.key === 'qty' || c.key === 'rate') c.required = false;
               if (c.key === 'unit') c.options = [...mergedUnits];
             });
+            // Ensure Remarks & Incharge exist and are visible on every device (laptop & phone)
+            const hasRemarks = cols.materials.find(c => c.key === 'remarks' || String(c.label).trim().toLowerCase() === 'remarks');
+            if (hasRemarks) hasRemarks.visible = true;
+            else cols.materials.push({ key: 'remarks', label: 'Remarks', type: 'text', visible: true });
+
+            const hasIncharge = cols.materials.find(c => c.key === 'incharge' || String(c.label).trim().toLowerCase() === 'incharge');
+            if (hasIncharge) hasIncharge.visible = true;
+            else cols.materials.push({ key: 'incharge', label: 'Incharge', type: 'text', visible: true });
+          }
+          if (cols.petty) {
+            const hasSpentBy = cols.petty.find(c => c.key === 'spentBy' || String(c.label).trim().toLowerCase() === 'spent by');
+            if (hasSpentBy) hasSpentBy.visible = true;
+            else cols.petty.push({ key: 'spentBy', label: 'Spent By', type: 'text', visible: true });
           }
           return {
             theme: p.theme || 'dark',
@@ -787,7 +841,8 @@
             budgets: p.budgets || {},
             recentCommands: Array.isArray(p.recentCommands) ? p.recentCommands.slice(0, 3) : [],
             columns: cols,
-            entries: p.entries || { materials: [], petty: [] }
+            entries: p.entries || { materials: [], petty: [] },
+            pettyAdvances: Array.isArray(p.pettyAdvances) ? p.pettyAdvances : []
           };
         }
       } catch (e) {
@@ -806,7 +861,8 @@
         budgets: {},
         recentCommands: [],
         columns: JSON.parse(JSON.stringify(DEFAULT_COLUMNS)),
-        entries: { materials: [], petty: [] }
+        entries: { materials: [], petty: [] },
+        pettyAdvances: []
       };
     }
 
@@ -873,14 +929,20 @@
 
       if (tab === 'materials' || tab === 'petty') {
         const isMat = tab === 'materials';
+        document.getElementById('petty-advance-section').classList.toggle('hidden', isMat);
         document.getElementById('form-heading').textContent = isMat ? 'Add Material Entry' : 'Add Petty Cash Entry';
         document.getElementById('table-heading').textContent = isMat ? 'Material Entries Table' : 'Petty Cash Entries Table';
         document.getElementById('live-transcript').placeholder = isMat
-          ? "Speak or type e.g. 'Yesterday at Radial site 50 bags cement at 380 bill no 12 supplier Balaji'"
+          ? "Speak or type e.g. 'Yesterday at Radial site 50 bags cement at 380 bill no 12 supplier name'"
           : "Speak or type e.g. 'Paid 500 to Ramesh for diesel at Vikrant via UPI no bill'";
         document.getElementById('filter-search').value = '';
         document.getElementById('filter-site').value = '';
         document.getElementById('filter-date').value = '';
+        if (!isMat) {
+          const advDate = document.getElementById('adv-date');
+          if (advDate && !advDate.value) advDate.value = getTodayISO();
+          renderPettyAdvances();
+        }
         renderQuickSiteChips();
         renderRecentCommands();
         resetForm();
@@ -1588,6 +1650,7 @@
       resetForm();
       renderSiteFilter();
       renderTable();
+      if (activeTab === 'petty') renderPettyAdvances();
     }
 
     function resetForm() {
@@ -1601,6 +1664,113 @@
     // =========================================================================
     // 6. EXCEL-FORMAT LIVE TABLE
     // =========================================================================
+    function addPettyAdvance() {
+      const date = (document.getElementById('adv-date').value || '').trim() || getTodayISO();
+      const person = (document.getElementById('adv-person').value || '').trim();
+      const amount = parseFloat(document.getElementById('adv-amount').value);
+      const note = (document.getElementById('adv-note').value || '').trim();
+
+      if (!person) return showToast('Enter member name (e.g. name1, name2)', true);
+      if (isNaN(amount) || amount <= 0) return showToast('Enter a valid amount given', true);
+
+      if (!Array.isArray(state.pettyAdvances)) state.pettyAdvances = [];
+      state.pettyAdvances.push({
+        id: 'adv_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
+        date,
+        person,
+        amount: Number(amount.toFixed(2)),
+        note
+      });
+
+      document.getElementById('adv-person').value = '';
+      document.getElementById('adv-amount').value = '';
+      document.getElementById('adv-note').value = '';
+      saveState();
+      renderPettyAdvances();
+      showToast(`Added ₹ ${amount.toLocaleString('en-IN')} advance for ${person}`);
+    }
+
+    function deletePettyAdvance(id) {
+      if (!Array.isArray(state.pettyAdvances)) return;
+      state.pettyAdvances = state.pettyAdvances.filter(a => a.id !== id);
+      saveState();
+      renderPettyAdvances();
+      showToast('Advance removed');
+    }
+
+    function setPettyMemberFilter(person) {
+      pettyMemberFilter = person;
+      const searchEl = document.getElementById('filter-search');
+      if (searchEl) searchEl.value = person;
+      const showAllBtn = document.getElementById('pc-show-all-btn');
+      if (showAllBtn) showAllBtn.classList.toggle('hidden', !person);
+      renderPettyAdvances();
+      renderTable();
+    }
+
+    function renderPettyAdvances() {
+      const box = document.getElementById('petty-member-cards');
+      if (!box) return;
+      const advances = Array.isArray(state.pettyAdvances) ? state.pettyAdvances : [];
+      const memberMap = {};
+
+      advances.forEach(a => {
+        const key = (a.person || 'Unknown').trim();
+        const lower = key.toLowerCase();
+        if (!memberMap[lower]) memberMap[lower] = { name: key, given: 0, spent: 0, items: [] };
+        memberMap[lower].given += parseFloat(a.amount) || 0;
+        memberMap[lower].items.push(a);
+      });
+
+      // Match Petty Cash spending by "Spent By" or "Paid To" name
+      (state.entries.petty || []).forEach(r => {
+        const amt = parseFloat(r.amount) || 0;
+        const spentBy = String(r.spentBy || '').trim().toLowerCase();
+        const paidTo = String(r.paidTo || '').trim().toLowerCase();
+        Object.keys(memberMap).forEach(lowerName => {
+          if ((spentBy && spentBy.includes(lowerName)) || (!spentBy && paidTo && paidTo.includes(lowerName))) {
+            memberMap[lowerName].spent += amt;
+          }
+        });
+      });
+
+      const members = Object.values(memberMap);
+      if (!members.length) {
+        box.innerHTML = `<p class="col-span-full text-[11px] text-slate-400">No advances recorded yet. Add a member above (e.g. name1 — 50000, name2 — 100000) to track their spending & remaining balance.</p>`;
+        return;
+      }
+
+      box.innerHTML = members.map(m => {
+        const balance = m.given - m.spent;
+        const isActive = pettyMemberFilter && pettyMemberFilter.toLowerCase() === m.name.toLowerCase();
+        const balCls = balance < 0 ? 'text-rose-500 dark:text-rose-400' : 'text-emerald-600 dark:text-emerald-400';
+        const historyHtml = m.items.map(it => `
+          <div class="flex items-center justify-between text-[10px] text-slate-500 dark:text-slate-400">
+            <span>${escapeHtml(it.date)} • ₹ ${Number(it.amount).toLocaleString('en-IN')}${it.note ? ' (' + escapeHtml(it.note) + ')' : ''}</span>
+            <button type="button" onclick="event.stopPropagation(); deletePettyAdvance('${it.id}')" class="text-rose-400 hover:text-rose-300 font-bold ml-1">×</button>
+          </div>
+        `).join('');
+
+        return `<div onclick="setPettyMemberFilter('${escapeAttr(m.name)}')"
+          class="cursor-pointer p-2.5 rounded-xl border transition space-y-1.5 ${
+            isActive
+              ? 'border-cyan-500 bg-cyan-500/15 ring-1 ring-cyan-500/50'
+              : 'border-slate-200 dark:border-gridborder bg-slate-50 dark:bg-surface hover:border-cyan-500/50'
+          }">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-slate-900 dark:text-white">${escapeHtml(m.name)}</span>
+            <span class="text-[10px] font-semibold text-cyan-600 dark:text-cyan-400">${isActive ? 'Showing details' : 'Tap to filter'}</span>
+          </div>
+          <div class="grid grid-cols-3 gap-1 text-[10.5px] pt-1 border-t border-slate-200 dark:border-gridborder">
+            <div><span class="block text-slate-400 text-[9.5px]">Given</span><strong class="tabular-nums">₹ ${m.given.toLocaleString('en-IN')}</strong></div>
+            <div><span class="block text-slate-400 text-[9.5px]">Spent</span><strong class="tabular-nums text-amber-600 dark:text-amber-400">₹ ${m.spent.toLocaleString('en-IN')}</strong></div>
+            <div class="text-right"><span class="block text-slate-400 text-[9.5px]">Balance</span><strong class="tabular-nums ${balCls}">₹ ${balance.toLocaleString('en-IN')}</strong></div>
+          </div>
+          <div class="pt-1 border-t border-slate-200/70 dark:border-gridborder/70 space-y-0.5">${historyHtml}</div>
+        </div>`;
+      }).join('');
+    }
+
     function renderSiteFilter() {
       const sel = document.getElementById('filter-site');
       const cur = sel.value;
