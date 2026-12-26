@@ -792,6 +792,19 @@
       return new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().split('T')[0];
     }
 
+    function normalizeDateISO(val) {
+      if (!val) return '';
+      if (val instanceof Date && !isNaN(val)) {
+        return new Date(val.getTime() - val.getTimezoneOffset() * 60000).toISOString().split('T')[0];
+      }
+      const s = String(val).trim();
+      const iso = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+      if (iso) return `${iso[1]}-${iso[2]}-${iso[3]}`;
+      const dmy = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
+      if (dmy) return `${dmy[3]}-${dmy[2].padStart(2, '0')}-${dmy[1].padStart(2, '0')}`;
+      return s.includes('T') ? s.split('T')[0] : s;
+    }
+
     function getNextVoucherNo(mode = activeTab) {
       const tab = (mode === 'petty') ? 'petty' : 'materials';
       const prefix = tab === 'petty' ? 'PC-VCH-' : 'MAT-VCH-';
@@ -1175,12 +1188,26 @@
       const text = rawText.replace(/,/g, ' ').replace(/\s+/g, ' ').trim();
       const lower = text.toLowerCase();
 
-      // 1. Date Detection
+      // 1. Date Detection (supports today, yesterday, YYYY-MM-DD, DD/MM/YYYY, DD-MM-YYYY, and DD Month [YYYY])
       if (/\byesterday\b/i.test(text)) result.date = getYesterdayISO();
       else if (/\btoday\b/i.test(text)) result.date = getTodayISO();
       else {
         const isoM = text.match(/\b(\d{4}-\d{2}-\d{2})\b/);
-        if (isoM) result.date = isoM[1];
+        const dmyM = text.match(/\b(\d{1,2}[\/\-]\d{1,2}[\/\-]\d{4})\b/);
+        const namedM = text.match(/\b(\d{1,2})\s+(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s*(\d{4})?\b/i);
+        if (isoM) {
+          result.date = isoM[1];
+        } else if (dmyM) {
+          result.date = normalizeDateISO(dmyM[1]);
+        } else if (namedM) {
+          const months = {
+            jan: '01', feb: '02', mar: '03', apr: '04', may: '05', jun: '06',
+            jul: '07', aug: '08', sep: '09', oct: '10', nov: '11', dec: '12'
+          };
+          const year = namedM[3] || String(new Date().getFullYear());
+          const month = months[namedM[2].slice(0, 3).toLowerCase()];
+          result.date = `${year}-${month}-${namedM[1].padStart(2, '0')}`;
+        }
       }
 
       // 2. Doc Type & Voucher/Bill No
@@ -1783,11 +1810,17 @@
       const q = document.getElementById('filter-search').value.trim().toLowerCase();
       const s = document.getElementById('filter-site').value;
       const d = document.getElementById('filter-date').value;
-      return state.entries[activeTab].filter(r => {
+      const filtered = state.entries[activeTab].filter(r => {
         if (s && (r.siteName || '') !== s) return false;
-        if (d && (r.date || '') !== d) return false;
+        if (d && normalizeDateISO(r.date) !== d) return false;
         if (q && !Object.values(r).join(' ').toLowerCase().includes(q)) return false;
         return true;
+      });
+      return filtered.sort((a, b) => {
+        const da = normalizeDateISO(a.date);
+        const db = normalizeDateISO(b.date);
+        if (da !== db) return da.localeCompare(db);
+        return (Number(a.slno) || 0) - (Number(b.slno) || 0);
       });
     }
 
@@ -2286,8 +2319,7 @@
               return;
             }
             if (c.key === 'date') {
-              const s = String(rawVal);
-              rec[c.key] = s.includes('T') ? s.split('T')[0] : s;
+              rec[c.key] = normalizeDateISO(rawVal);
             } else if (c.key === 'amount') {
               const n = parseFloat(rawVal);
               rec[c.key] = isNaN(n) ? 0 : n;
