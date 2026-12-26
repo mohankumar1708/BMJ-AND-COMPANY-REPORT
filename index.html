@@ -2585,7 +2585,11 @@
       const cols = state.columns[mode].filter(c => c.visible);
       return state.entries[mode].map((r, i) => {
         const obj = {};
-        cols.forEach(c => { obj[c.label] = c.key === 'slno' ? (r.slno ?? (i + 1)) : (r[c.key] ?? ''); });
+        cols.forEach(c => {
+          if (c.key === 'slno') obj[c.label] = r.slno ?? (i + 1);
+          else if (c.key === 'date') obj[c.label] = normalizeDateISO(r.date);
+          else obj[c.label] = r[c.key] ?? '';
+        });
         return obj;
       });
     }
@@ -2630,7 +2634,12 @@
       if (!rows.length) return showToast('No rows to export', true);
       const csv = [
         cols.map(c => `"${c.label.replace(/"/g, '""')}"`).join(','),
-        ...rows.map((r, i) => cols.map(c => `"${String(c.key === 'slno' ? (r.slno ?? (i + 1)) : (r[c.key] ?? '')).replace(/"/g, '""')}"`).join(','))
+        ...rows.map((r, i) => cols.map(c => {
+          const rawVal = c.key === 'slno'
+            ? (r.slno ?? (i + 1))
+            : (c.key === 'date' ? normalizeDateISO(r.date) : (r[c.key] ?? ''));
+          return `"${String(rawVal).replace(/"/g, '""')}"`;
+        }).join(','))
       ].join('\r\n');
       const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
       const url = URL.createObjectURL(blob);
